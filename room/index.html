@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Monitor Surround · 3D 공간</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none; }
+  body { background: radial-gradient(ellipse at 50% 40%, #192f45, #0b1421 85%); color: #dbeafa;
+    font: 600 11px/1.2 "Malgun Gothic", sans-serif; }
+  canvas { display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  .label { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); }
+  .label[data-index] { pointer-events: auto; }
+  .device { border-radius: 4px; padding: 3px 5px; background: #081321e8; border: 1px solid #496179; }
+  .device.selected { border-color: currentColor; }
+  .device small { font-size: 10px; font-weight: 500; margin-left: 4px; color: #c4d4e5; }
+  .driver { display: grid; place-items: center; font: 700 9px/1 Arial; width: 14px; height: 14px;
+    border: 1px solid currentColor; border-radius: 50%; background: #0c1827; }
+  .selected.driver { box-shadow: 0 0 7px currentColor; }
+  .driver.tiny { width: 6px; height: 6px; font-size: 0; background: currentColor; }
+  .listener { text-shadow: 0 2px 4px #000; }
+  .source { display: grid; place-items: center; z-index: 1; width: 25px; height: 25px; border-radius: 50%;
+    background: #ffc777; color: #182130; font: bold 18px/1 "Segoe UI Symbol"; box-shadow: 0 0 16px #ffb45170; }
+  .source.selected { outline: 1.5px solid #ffc777; outline-offset: 3px; }
+  .source-text { color: #ffce8a; text-shadow: 0 1px 4px #000; }
+  #ruler { position: absolute; left: 14px; bottom: 12px; border-bottom: 1px solid #9bb2ca; text-align: center;
+    color: #a7bfd6; font-size: 10px; padding-bottom: 4px; pointer-events: none; }
+  #direction { position: absolute; right: 16px; top: 13px; color: #aec6dd; text-align: center; pointer-events: none; }
+  #arrow { display: block; margin-bottom: 3px; font: 18px/1 "Segoe UI Symbol"; }
+</style>
+</head>
+<body>
+<div id="labels"></div>
+<div id="direction"><span id="arrow">↑</span><span id="axis">앞</span></div>
+<div id="ruler"></div>
+<script type="module" src="./room.js"></script>
+</body>
+</html>

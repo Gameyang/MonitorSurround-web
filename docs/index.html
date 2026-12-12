@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09121e">
+  <title>Monitor Surround — 여러 모니터 스피커로 동시에 듣기</title>
+  <meta name="description" content="HDMI와 DisplayPort 모니터, TV의 내장 스피커에서 동시에 음악을 재생하고, 3D 화면에서 음원과 스피커 위치를 조정하세요. Windows x64용 Monitor Surround.">
+  <meta property="og:title" content="Monitor Surround for Windows">
+  <meta property="og:description" content="여러 화면의 스피커로 함께 듣고, 3D 공간에서 소리를 배치하세요.">
+  <meta property="og:image" content="https://gameyang.github.io/MonitorSurround-web/room.png">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="icon.png" alt="" width="37" height="37">Monitor Surround</a>
+    <nav aria-label="바로 가기">
+      <a href="#start">사용법</a>
+      <a href="https://github.com/Gameyang/MonitorSurround-web">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="intro">
+        <p class="version"><span aria-hidden="true"></span>WINDOWS x64 &nbsp; / &nbsp; v1.0.0</p>
+        <h1>여러 모니터에서<br><em>함께 듣는 음악.</em></h1>
+        <p class="lead">HDMI·DisplayPort로 연결한 모니터와 TV에서 같은 소리를 재생하세요. 음악을 들으면서 3D 화면의 음표를 움직이면 소리의 방향과 거리가 달라집니다.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/MonitorSurround-Setup-x64.exe">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor"><path d="M1 2h10v9H1zM13 2h10v9H13zM1 13h10v9H1zM13 13h10v9H13z"/></svg>
+            Windows용 설치 파일
+          </a>
+          <a class="portable" href="https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/MonitorSurround-Portable-x64.zip">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            포터블 ZIP
+          </a>
+        </div>
+        <p class="meta">코드 서명 없음 &nbsp;·&nbsp; <a href="https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/SHA256SUMS.txt">SHA-256 확인</a> &nbsp;·&nbsp; <a href="https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.0.0">릴리스 정보</a></p>
+      </div>
+      <figure>
+        <div class="screen">
+          <div class="bar"><span><i></i><i></i><i></i></span>Monitor Surround <span>3D</span></div>
+          <img src="room.png" width="1360" height="984" alt="가로 화면 두 대와 세로 화면 한 대의 스피커, 음원과 청취 위치를 표시한 3D 배치 예시">
+        </div>
+        <figcaption><span class="source">음원</span><span class="original">기본 출력</span><span class="mirror">추가 출력</span></figcaption>
+      </figure>
+    </div>
+    <section id="start">
+      <h2>처음 재생하는 방법</h2>
+      <ol>
+        <li><h3>기본 스피커 선택</h3><p>Windows의 <b>설정 → 시스템 → 소리</b>에서 평소 사용하는 스피커를 출력으로 선택하세요.</p></li>
+        <li><h3>추가 모니터 연결</h3><p>앱에서 <b>기본 출력 복제</b>를 고르고 함께 쓸 모니터를 체크하세요. 음량을 낮춘 뒤 <b>재생 시작</b>을 누르세요.</p></li>
+        <li><h3>음악을 들으며 조정</h3><p>음표를 끌어 음원을 옮기고 모니터를 오른쪽 버튼으로 끌어 각도를 조정하세요. 마음에 들면 <b>배치 저장</b>을 누르세요.</p></li>
+      </ol>
+      <details>
+        <summary>원본 모니터에도 위치 효과를 적용하고 싶어요.</summary>
+        <p>기본 출력 복제에서는 Windows가 원본을 직접 재생해 추가 출력에만 효과가 적용됩니다. 모든 모니터를 조정하려면 <b>WAV 파일</b>을 열거나 출력 목록과 겹치지 않는 별도 장치를 <b>시스템 오디오</b> 입력으로 사용하세요.</p>
+      </details>
+      <details>
+        <summary>소리가 겹치거나 한쪽에서만 들려요.</summary>
+        <p>먼저 낮은 음량에서 <b>장치 테스트</b>를 눌러 출력과 모니터가 일치하는지 확인하세요. 각 디스플레이의 처리 속도가 다를 수 있습니다. 조절할 수 있는 출력 중 먼저 들리는 쪽에 지연을 조금씩 추가해 보세요. 이상음이 들리면 <b>정지</b>를 누르세요.</p>
+      </details>
+      <details>
+        <summary>설치 후 어디에서 실행하나요?</summary>
+        <p>시작 메뉴에서 <b>Monitor Surround</b>를 검색하세요. 포터블 버전은 ZIP을 풀고 <b>MonitorSurround.exe</b>를 실행합니다. .NET 런타임이 포함되어 있습니다. 3D 화면은 WebView2와 WebGL을 사용하며, 사용할 수 없으면 기본 배치 화면이 열립니다.</p>
+      </details>
+    </section>
+  </main>
+  <footer><span>Monitor Surround</span><a href="https://github.com/Gameyang/MonitorSurround-web#readme">자세한 사용법 ↗</a><a href="https://github.com/Gameyang/MonitorSurround-web/issues">문제 신고 ↗</a></footer>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <Product>Monitor Surround</Product>
+    <AssemblyTitle>Monitor Surround</AssemblyTitle>
+    <Company>Monitor Surround</Company>
+    <Description>Multiple display speaker outputs and 3D positioning for Windows</Description>
+    <RepositoryUrl>https://github.com/Gameyang/MonitorSurround-web</RepositoryUrl>
+    <ApplicationIcon>assets/MonitorSurround.ico</ApplicationIcon>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;artifacts/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <EmbeddedResource Include="assets/MonitorSurround.ico" LogicalName="MonitorSurround.ico" />
+    <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <EmbeddedResource Include="room/index.html;room/room.js;node_modules/three/build/three.module.js;node_modules/three/build/three.core.js;node_modules/three/LICENSE">
+      <LogicalName>room/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <!-- WebView2 adds both UI toolkits, but this host uses only WinForms. -->
+  <Target Name="UseWinFormsWebView" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+  <Target Name="RestoreThree" BeforeTargets="PrepareForBuild"
+          Inputs="package.json;package-lock.json" Outputs="node_modules/three/build/three.module.js">
+    <Exec Command="npm ci --ignore-scripts --no-audit --no-fund" />
+  </Target>
+</Project>
