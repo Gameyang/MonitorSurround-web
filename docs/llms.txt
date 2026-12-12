@@ -1,0 +1,34 @@
+# Monitor Surround
+
+> Windows x64 desktop app for playing the same audio on multiple HDMI or DisplayPort monitors and TVs. The app uses WASAPI and lets you move speakers and the sound source in a 3D view during playback.
+
+Choose **Mirror default** to copy the Windows default output to additional devices. Windows plays the original directly. To process every selected output, choose **System audio** with a separate playback device or open a PCM or float **WAV file**. Both offer simultaneous stereo or spatial routing.
+
+The app has a graphical interface. The only launch option selects the language. It creates no virtual driver, does not decode Dolby Atmos bitstreams and does not measure acoustic delay. The 3D view uses WebView2 and WebGL. A basic view is available.
+
+## Release and verification
+
+- [Product and release JSON](https://gameyang.github.io/MonitorSurround-web/monitor-surround.json): Version, SHA-256 values, exact download URLs, requirements, limitations, localized control labels and commands.
+- [Release v1.1.0](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0): Windows x64 installer and portable ZIP. Both are unsigned.
+- [Checksums](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt): Compare the downloaded EXE or ZIP with the corresponding file hash.
+- [Latest release API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest): Check the current published tag before recommending an update.
+
+## User guides
+
+- [English](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.md): Installation, simultaneous playback, 3D placement and troubleshooting.
+- [한국어](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.ko.md): 설치, 동시 출력, 3D 배치와 문제 해결.
+- [日本語](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.ja.md): インストール、同時再生、3D 配置とトラブル対処。
+- [简体中文](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.zh-CN.md): 安装、同时播放、3D 布局与故障排查。
+
+## Release history
+
+- [English](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.md)
+- [한국어](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.ko.md)
+- [日本語](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.ja.md)
+- [简体中文](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.zh-CN.md)
+
+## Development
+
+- [Repository guide](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/AGENTS.md): Task routing, source files and verification commands.
+- [Source code](https://github.com/Gameyang/MonitorSurround-web): Windows app, installer, tests and download site.
+- [Third-party notices](https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/THIRD-PARTY-NOTICES.txt): Licenses for bundled dependencies.

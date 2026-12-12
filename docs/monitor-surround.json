@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "name": "Monitor Surround",
+  "summary": "Windows desktop app for simultaneous playback across multiple HDMI and DisplayPort monitor or TV speakers, with live 3D placement and per-output delay.",
+  "repository": "https://github.com/Gameyang/MonitorSurround-web",
+  "website": "https://gameyang.github.io/MonitorSurround-web/",
+  "agentGuide": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/AGENTS.md",
+  "index": "https://gameyang.github.io/MonitorSurround-web/llms.txt",
+  "platform": {
+    "os": "Windows",
+    "architecture": "x64",
+    "runtimeIdentifier": "win-x64",
+    "type": "desktop",
+    "audioApi": "WASAPI shared mode",
+    "requiresSeparateDotnetRuntime": false,
+    "threeDimensionalView": [
+      "Microsoft Edge WebView2 Runtime",
+      "WebGL"
+    ],
+    "fallbackView": "basic layout"
+  },
+  "release": {
+    "version": "1.1.0",
+    "tag": "v1.1.0",
+    "commit": "3e6bc15104e2b086658f40668f70340c7ec83497",
+    "url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0",
+    "metadata": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/tags/v1.1.0",
+    "latest": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest",
+    "codeSigned": false,
+    "checksumFile": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt",
+    "assets": [
+      {
+        "kind": "installer",
+        "name": "MonitorSurround-Setup-x64.exe",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe",
+        "bytes": 46896483,
+        "sha256": "3a5a5ad6fb27f88f5e7795a5bc2131c44cb1ca7301947663b318dc4b55b5026b",
+        "scope": "current user"
+      },
+      {
+        "kind": "portable",
+        "name": "MonitorSurround-Portable-x64.zip",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip",
+        "bytes": 47511750,
+        "sha256": "c4367918dc338f949384a16cc77b67aafedfe4f1efe191f47b5e31e4c2642688",
+        "entryPoint": "MonitorSurround.exe"
+      }
+    ]
+  },
+  "useCases": [
+    {
+      "goal": "Play the same sound on multiple monitors",
+      "input": "Mirror default",
+      "requirements": [
+        "An active Windows default playback device",
+        "At least one other enabled playback device"
+      ],
+      "effectScope": "Additional outputs only. Windows plays the original directly.",
+      "requiresVirtualDevice": false
+    },
+    {
+      "goal": "Apply processing to every selected speaker while listening to a game or player",
+      "input": "System audio",
+      "requirements": [
+        "Route the source app to a separate Windows playback device",
+        "Exclude that playback device from the selected outputs"
+      ],
+      "outputModes": [
+        "Simultaneous",
+        "Spatial"
+      ]
+    },
+    {
+      "goal": "Play a local multichannel file",
+      "input": "WAV file",
+      "formats": [
+        "PCM WAV",
+        "IEEE float WAV"
+      ],
+      "outputModes": [
+        "Simultaneous",
+        "Spatial"
+      ]
+    }
+  ],
+  "features": [
+    "Concurrent playback on independent audio endpoints",
+    "3D sound source and display positioning during playback",
+    "Screen size, portrait/landscape rotation, yaw and speaker spacing",
+    "Per-output gain and delay",
+    "Channel-mask-aware 5.1 and 7.1 PCM routing"
+  ],
+  "limitations": [
+    "Does not create a virtual playback device",
+    "Does not decode Dolby Atmos bitstreams",
+    "Does not measure acoustic delays automatically",
+    "Playback and routing are controlled in the GUI"
+  ],
+  "application": {
+    "executable": "MonitorSurround.exe",
+    "installedPath": "%LOCALAPPDATA%\\Programs\\MonitorSurround\\MonitorSurround.exe",
+    "layout": "%LOCALAPPDATA%\\MonitorSurround\\layout.json",
+    "languagePreference": "%LOCALAPPDATA%\\MonitorSurround\\language.txt",
+    "languageArgument": [
+      "--language",
+      "<locale>"
+    ],
+    "languageSelectionOrder": [
+      "launch argument",
+      "saved preference",
+      "installer language",
+      "Windows display language",
+      "en"
+    ],
+    "locales": [
+      "en",
+      "ko",
+      "ja",
+      "zh-CN"
+    ]
+  },
+  "documentation": {
+    "en": {
+      "name": "English",
+      "guide": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.md",
+      "changelog": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.md",
+      "website": "https://gameyang.github.io/MonitorSurround-web/?lang=en",
+      "controls": {
+        "Mirror default": "Mirror default",
+        "System audio": "System audio",
+        "WAV file": "WAV file",
+        "Simultaneous": "Simultaneous",
+        "Spatial": "Spatial",
+        "Start": "Start",
+        "Stop": "Stop",
+        "Test device": "Test device",
+        "Save layout": "Save layout",
+        "Display": "Display",
+        "Position effect": "Position effect"
+      }
+    },
+    "ko": {
+      "name": "한국어",
+      "guide": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.ko.md",
+      "changelog": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.ko.md",
+      "website": "https://gameyang.github.io/MonitorSurround-web/?lang=ko",
+      "controls": {
+        "Mirror default": "기본 출력 복제",
+        "System audio": "시스템 오디오",
+        "WAV file": "WAV 파일",
+        "Simultaneous": "동시 출력",
+        "Spatial": "공간 분배",
+        "Start": "재생 시작",
+        "Stop": "정지",
+        "Test device": "장치 테스트",
+        "Save layout": "배치 저장",
+        "Display": "화면 설정",
+        "Position effect": "위치 효과"
+      }
+    },
+    "ja": {
+      "name": "日本語",
+      "guide": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.ja.md",
+      "changelog": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.ja.md",
+      "website": "https://gameyang.github.io/MonitorSurround-web/?lang=ja",
+      "controls": {
+        "Mirror default": "既定の出力を複製",
+        "System audio": "システム音声",
+        "WAV file": "WAV ファイル",
+        "Simultaneous": "同時出力",
+        "Spatial": "空間分配",
+        "Start": "再生開始",
+        "Stop": "停止",
+        "Test device": "デバイス確認",
+        "Save layout": "配置を保存",
+        "Display": "画面設定",
+        "Position effect": "位置効果"
+      }
+    },
+    "zh-CN": {
+      "name": "简体中文",
+      "guide": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/README.zh-CN.md",
+      "changelog": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/CHANGELOG.zh-CN.md",
+      "website": "https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN",
+      "controls": {
+        "Mirror default": "复制默认输出",
+        "System audio": "系统音频",
+        "WAV file": "WAV 文件",
+        "Simultaneous": "同时输出",
+        "Spatial": "空间分配",
+        "Start": "开始播放",
+        "Stop": "停止",
+        "Test device": "测试设备",
+        "Save layout": "保存布局",
+        "Display": "屏幕设置",
+        "Position effect": "位置效果"
+      }
+    }
+  },
+  "source": {
+    "project": "MonitorSurround.csproj",
+    "buildRequirements": [
+      ".NET 10 SDK",
+      "Node.js and npm",
+      "NSIS 3 for the installer"
+    ],
+    "tests": "dotnet run --project tests/MonitorSurround.Tests.csproj -c Release -p:RestoreLockedMode=true",
+    "publish": "dotnet publish MonitorSurround.csproj -c Release -warnaserror -p:RestoreLockedMode=true -o artifacts/publish",
+    "package": ".\\packaging\\release.ps1",
+    "notices": "https://raw.githubusercontent.com/Gameyang/MonitorSurround-web/main/THIRD-PARTY-NOTICES.txt"
+  }
+}

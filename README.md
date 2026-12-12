@@ -1,81 +1,86 @@
-<img src="docs/icon.png" width="84" alt="Monitor Surround 앱 아이콘">
-
 # Monitor Surround
 
-[한국어](https://gameyang.github.io/MonitorSurround-web/?lang=ko) · [English](https://gameyang.github.io/MonitorSurround-web/?lang=en) · [日本語](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [简体中文](https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN)
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-HDMI·DisplayPort 모니터와 TV의 내장 스피커로 음악, 게임, 영화 소리를 함께 재생하는 Windows x64 앱입니다. 재생을 멈추지 않고 3D 화면에서 음원과 모니터의 거리, 높이, 각도를 조정할 수 있습니다.
+Play audio on multiple HDMI and DisplayPort monitors and TVs at the same time. Monitor Surround is a **Windows x64** desktop app that uses WASAPI to send audio to separate playback devices. Move the source or rotate a screen in 3D while you listen.
 
-**[Windows 설치 파일](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [포터블 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [다운로드 페이지](https://gameyang.github.io/MonitorSurround-web/) · [릴리스 정보](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0)
+**[Windows installer](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [Portable ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [Download site](https://gameyang.github.io/MonitorSurround-web/?lang=en) · [Release v1.1.0](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0) · [SHA-256](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt)
 
-<img src="docs/room.png" width="620" alt="가로 모니터 두 대와 세로 모니터 한 대를 배치한 예시">
+**For agents** · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [Latest release API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
-## 설치와 실행
+## Choose an input
 
-- **설치형**은 현재 사용자 계정에 설치됩니다. Windows 시작 메뉴에서 **Monitor Surround**를 검색하세요. 바탕 화면 바로 가기는 설치할 때 선택할 수 있습니다.
-- **포터블**은 ZIP을 풀고 `MonitorSurround.exe`를 실행하세요.
-- .NET 런타임을 포함합니다. 3D 보기는 WebGL과 [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)을 사용합니다. 3D 화면을 열 수 없을 때는 기본 배치 보기가 표시됩니다.
-- v1.1.0은 코드 서명이 없습니다. 다운로드한 파일에 `Get-FileHash .\파일이름 -Algorithm SHA256`을 실행해 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt)와 대조할 수 있습니다.
+| What you want to do | Input | How it works |
+| --- | --- | --- |
+| Play the same sound on two or more monitors | **Mirror default** | Windows plays the original. The app copies it to the extra outputs. Only those copies receive position effects and delay. |
+| Adjust every speaker for a game, movie or music player | **System audio** | Route the player to a separate Windows playback device. Capture that device and exclude it from the app’s outputs to prevent feedback. |
+| Play a local file with a known channel layout | **WAV file** | Open a PCM or floating-point WAV. The app uses the channel mask to position 5.1 and 7.1 channels when supplied. |
 
-### 언어 설정
+**System audio** and **WAV file** offer **Simultaneous** for a stereo mix on each output or **Spatial** to distribute channels by speaker position. System audio receives the channel format of the selected Windows shared-mode device. The app does not create a virtual device, decode Dolby Atmos bitstreams or automatically measure acoustic latency.
 
-- 홈페이지는 브라우저의 기본 언어를 사용합니다. 오른쪽 위에서 선택한 언어는 브라우저에 저장됩니다.
-- 설치할 때 언어를 선택할 수 있습니다. 앱은 저장된 언어를 먼저 사용하고, 설정이 없으면 설치 언어 또는 Windows 표시 언어를 따릅니다. 지원하지 않는 언어의 기본값은 영어입니다.
-- 앱에서 **정지**를 누른 뒤 상단 언어 목록에서 한국어, English, 日本語, 简体中文 중 하나를 선택하세요. 현재 배치를 유지한 채 창이 다시 열립니다. 언어는 `%LOCALAPPDATA%\MonitorSurround\language.txt`에 저장되고 스피커 설정은 **배치 저장**을 눌러야 기록됩니다.
-- 한 번만 다른 언어로 실행하려면 `MonitorSurround.exe --language en`을 사용하세요. `ko`, `en`, `ja`, `zh-CN`을 지원합니다.
+<img src="docs/room-en.png" width="620" alt="A 3D listening position facing two landscape monitors and one portrait monitor">
 
-### 설치 확인과 제거
+## Install and verify
 
-설치 파일과 포터블 앱에 코드 서명이 없어 Windows에서 알 수 없는 게시자로 표시될 수 있습니다. [SmartScreen 경고와 다운로드 파일 확인 방법](https://gameyang.github.io/MonitorSurround-web/?lang=ko#smartscreen)을 참고하세요.
+- **Installer** installs for the current user in `%LOCALAPPDATA%\Programs\MonitorSurround`. Search Start for **Monitor Surround**. A desktop shortcut is optional.
+- **Portable** users can extract the ZIP and open `MonitorSurround.exe`.
+- Both editions include the .NET runtime. The 3D view needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and WebGL. A basic layout is available if the 3D renderer cannot start.
 
-설치형은 Windows **설정 → 앱 → 설치된 앱 → Monitor Surround → 제거**에서 삭제합니다. 포터블 또는 초기 개발판은 앱을 종료한 뒤 해당 실행 파일과 그 파일을 가리키는 바로 가기를 삭제합니다. 다른 버전에서도 배치를 사용하려면 `%LOCALAPPDATA%\MonitorSurround`의 설정을 유지하세요.
-
-## 여러 모니터에서 동시에 듣기
-
-1. **Windows 설정 → 시스템 → 소리**에서 평소 재생할 스피커를 기본 출력으로 선택합니다. 연결한 각 모니터가 재생 장치로 표시되는지 확인하세요.
-2. 앱의 **기본 출력 복제**에서 보라색 **원본** 장치를 확인하고, 함께 사용할 추가 출력에 체크합니다. 처음에는 각 장치 음량을 낮게 설정하세요.
-3. **재생 시작**을 누르고 음악을 켭니다. 소리가 안 들리는 장치는 **정지** 후 해당 행을 선택해 **장치 테스트**로 확인합니다. **동시 테스트**도 테스트음을 재생합니다.
-4. **배치 저장**으로 다음 실행에 사용할 설정을 저장합니다. 설치형과 포터블은 `%LOCALAPPDATA%\MonitorSurround\layout.json`을 공유합니다. 앱을 제거해도 이 파일은 유지됩니다.
-
-Windows가 원본 소리를 재생하고 앱이 다른 장치에 복제합니다. 원본에는 앱의 위치 효과와 지연 조절이 적용되지 않습니다. Windows 기본 출력은 앱이 변경하지 않습니다.
-
-## 모든 스피커의 소리 조절하기
-
-| 입력 방식 | 설정 |
-| --- | --- |
-| 기본 출력 복제 | 기본 장치에 재생되는 소리를 선택한 추가 출력에 보냅니다. 별도 가상 장치 없이 시작할 수 있습니다. |
-| 시스템 오디오 | Windows 볼륨 믹서에서 플레이어나 게임을 별도 재생 장치로 보내고 앱의 **소리를 받을 장치**에도 같은 장치를 지정합니다. 피드백 방지를 위해 이 장치는 출력 목록에서 제외하세요. |
-| WAV 파일 | PCM 또는 부동소수점 WAV를 엽니다. 채널 마스크가 있는 5.1·7.1 입력은 각 채널의 방향을 반영합니다. |
-
-시스템 오디오와 WAV 파일에서는 **동시 출력**으로 각 장치에 스테레오를 보내거나 **공간 분배**로 스피커의 배치에 따라 입력 채널을 나눌 수 있습니다. 시스템 오디오의 채널 수는 입력 장치의 Windows 공유 모드 형식을 따릅니다. Dolby Atmos 비트스트림 디코딩은 지원하지 않습니다.
-
-### 재생 중 3D 배치 변경
-
-- **음표**를 끌어 음원을 옮기고 **모니터**를 끌어 좌우 내장 스피커를 함께 이동합니다. **Shift + 드래그**로 높이를 바꿉니다. **거리**는 방향을 유지하면서 청취 위치에서 멀어지거나 가까워지도록 조절합니다.
-- **마우스 오른쪽 버튼으로 모니터를 끌거나** 아래 각도를 입력해 좌우로 돌립니다. **청취자 방향**은 현재 위치에서 화면을 청취점으로 향하게 합니다.
-- **화면 설정**에서 대각선, 가로·세로 길이, 회전 방향, 내장 스피커 간격과 하단 높이를 보정합니다. 화면 크기와 방향은 Windows에서 감지하며 스피커 간격은 처음에 화면 너비의 80%로 추정합니다.
-- 화면의 빈 곳을 끌거나 휠을 돌리면 시점과 배율이 바뀝니다. **입체**, **평면**, **정면**을 눌러 다시 맞출 수 있습니다.
-- **위치 효과**를 해제하면 원래의 출력 방식으로 돌아갑니다. X는 오른쪽, Y는 앞, Z는 위가 양수입니다.
-
-### 소리 문제 해결
-
-- 이상음이 들리면 **정지**를 먼저 누르세요. 장치별로 낮은 음량에서 확인하고, 입력 장치와 출력 장치가 겹치지 않는지 확인합니다. 기본 출력 복제에서 **RAW · 효과 우회**를 사용하면 지원하는 장치의 오디오 효과를 우회할 수 있습니다.
-- **원본 볼륨 보정**은 Windows가 기본 장치에 적용한 소프트웨어 음량 감쇠를 최대 30 dB까지 보정합니다. 추가 출력이 지나치게 크면 이 옵션을 끄거나 장치별 음량을 낮추세요.
-- 디스플레이의 신호 처리 시간은 기기마다 다릅니다. 먼저 들리는 장치의 **지연**을 조금씩 늘려 맞추세요. 기본 출력 복제의 원본까지 조절하려면 별도 입력을 사용합니다. 실제 소리의 도착 시간은 자동으로 측정하지 않습니다.
-
-## 소스에서 빌드
-
-Windows x64에서 .NET 10 SDK, Node.js와 npm, NSIS 3을 사용합니다. 릴리스에 사용한 SDK는 10.0.405, NSIS는 3.13입니다. PowerShell에서 저장소 루트를 열고 실행하세요.
+**Both downloads are unsigned.** If SmartScreen warns you about an unknown publisher, cancel and check the file’s origin. In the download folder, run the PowerShell command for your file and compare the result with [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt). Matching hashes confirm identical files and cannot establish safety. [Download verification guide](https://gameyang.github.io/MonitorSurround-web/?lang=en#smartscreen)
 
 ```powershell
-.\packaging\release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
+Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\MonitorSurround-Portable-x64.zip -Algorithm SHA256
 ```
 
-스크립트는 잠금 파일로 의존성을 복원하고 회귀 테스트와 Release 빌드를 실행한 뒤 `artifacts`에 설치 파일, 포터블 ZIP, SHA-256 체크섬을 만듭니다. 설치 프로그램이 필요 없으면 아래 두 명령만 실행하세요.
+## Play on multiple monitors
+
+1. In Windows, go to **Settings → System → Sound**. Check that each monitor has an active playback device and choose your usual speaker as the default output.
+2. In the app, choose **Mirror default**. The purple **Main** device is the Windows output. Check the extra monitors you want to use. Start at a low volume.
+3. Click **Start** and play music. To identify an output, click **Stop**, select its row and click **Test device**. **Test all** also plays test sounds.
+4. Click **Save layout** to restore the setup next time. The app leaves the Windows default device unchanged.
+
+## Place speakers in 3D
+
+- Drag the music note to move the sound source. Drag a display to move both of its speakers together. **Shift + drag** changes height. **Distance** changes the distance from the listener along the same direction.
+- Right-drag a monitor or enter a yaw angle. **Face listener** points the display at the listening position.
+- Select a monitor and open **Display** to adjust its diagonal, width, height, rotation, speaker spacing and distance from the bottom edge. The app reads screen size and orientation from Windows when available. Initial speaker spacing is estimated at 80% of the screen width.
+- Drag empty space to orbit the view, scroll to zoom or select **3D**, **Top** or **Front**. Positive X is right, positive Y is forward and positive Z is up.
+- Clear **Position effect** to restore the original routing.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Noise or unexpected feedback | Click **Stop**. Check devices individually at low volume and keep the capture device out of the output list. In mirror mode, **RAW · Bypass effects** requests unprocessed output from supported endpoints. |
+| An additional output is too loud | Lower its level or turn off **Match source level**. This option compensates for up to 30 dB of Windows software volume attenuation on the source. |
+| Echo or uneven timing | Increase **Delay** gradually on the output you hear first. Use a separate input if the default device also needs adjustment. Displays can have different internal processing delays. |
+
+## Language and saved settings
+
+Stop playback and select **한국어**, **English**, **日本語** or **简体中文** at the top. The window reopens with the current layout. The site remembers its language separately in your browser.
+
+To override the language for one launch, run `.\MonitorSurround.exe --language en`. Supported locale codes are `ko`, `en`, `ja` and `zh-CN`. The app checks the launch option, saved preference, installer choice and Windows display language in that order, with English as the fallback. The launch option selects the UI language only. Playback and routing use the graphical interface.
+
+Both editions share `%LOCALAPPDATA%\MonitorSurround\layout.json` and `%LOCALAPPDATA%\MonitorSurround\language.txt`. Changing the language saves the preference separately. Use **Save layout** to write the speaker configuration.
+
+To uninstall, go to **Settings → Apps → Installed apps → Monitor Surround → Uninstall**. For portable or development copies, close the app and remove that copy and its shortcuts. Uninstalling keeps your shared settings.
+
+## Build and test
+
+Use Windows x64 with the .NET 10 SDK, Node.js and npm. The first build restores the locked Three.js dependency. Run these commands in PowerShell at the repository root.
 
 ```powershell
 dotnet run --project tests/MonitorSurround.Tests.csproj -c Release -p:RestoreLockedMode=true
 dotnet publish MonitorSurround.csproj -c Release -warnaserror -p:RestoreLockedMode=true -o artifacts/publish
 ```
 
-[변경 이력](CHANGELOG.md) · [외부 구성 요소 라이선스](THIRD-PARTY-NOTICES.txt)
+To create the installer as well, install NSIS 3. The release build used .NET SDK 10.0.405 and NSIS 3.13.
+
+```powershell
+.\packaging\release.ps1 -MakeNsis "C:\Program Files (x86)\NSIS\makensis.exe"
+```
+
+The script restores dependencies, runs the regression suite and produces the installer, portable ZIP and checksums in `artifacts`.
+
+[Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY-NOTICES.txt)

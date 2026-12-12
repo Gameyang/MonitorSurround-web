@@ -29,7 +29,7 @@ const languages = {
     answer4: "Use the menu at the top right of this page. In the app, stop playback and select a language at the top. The window reopens in that language. Each preference is saved separately, leaving your speaker layout file untouched.",
     question5: "Why does Windows show “Unknown publisher”?",
     answer5: "The installer and portable app are unsigned. If SmartScreen warns you, cancel and check where the file came from. In the download folder, run the relevant PowerShell command below and compare the SHA-256 hash with the published value. Matching hashes do not guarantee safety.",
-    manual: "Full guide (Korean) ↗",
+    manual: "Full guide ↗",
     issues: "Report an issue ↗",
     language: "Language",
     nav: "Navigation",
@@ -65,7 +65,7 @@ const languages = {
     answer4: "サイトでは右上のメニューを使います。アプリでは再生を停止して上部の言語を選ぶと、画面がその言語で開き直ります。言語はそれぞれ保存され、スピーカー配置ファイルは変更されません。",
     question5: "Windows で「不明な発行元」と表示されます。",
     answer5: "インストーラーとポータブル版にはコード署名がありません。SmartScreen の警告が出たら実行を中止し、入手先を確認してください。保存先で該当する PowerShell コマンドを実行し、SHA-256 を公開値と比較できます。一致しても安全性は保証されません。",
-    manual: "詳細ガイド（韓国語）↗",
+    manual: "詳細ガイド ↗",
     issues: "問題を報告 ↗",
     language: "言語",
     nav: "ナビゲーション",
@@ -101,7 +101,7 @@ const languages = {
     answer4: "网站可在右上角切换语言。在应用中，请先停止播放，再从顶部选择语言，窗口将以该语言重新打开。两处的语言偏好分别保存，不会修改扬声器布局文件。",
     question5: "为什么 Windows 提示“未知发布者”？",
     answer5: "安装程序和便携版均未进行代码签名。若 SmartScreen 发出警告，请取消运行并确认文件来源。在下载文件夹中执行下方对应的 PowerShell 命令，将 SHA-256 与发布值进行比较。哈希一致也不能保证文件安全。",
-    manual: "详细指南（韩语）↗",
+    manual: "详细指南 ↗",
     issues: "报告问题 ↗",
     language: "语言",
     nav: "导航",
@@ -139,6 +139,8 @@ function applyLanguage(code) {
   document.querySelector('[property="og:description"]').content = description.content;
   screenshot.src = code === 'ko' ? 'room.png' : 'room-' + code + '.png';
   screenshot.alt = copy.alt;
+  const guide = code === 'en' ? 'README.md' : 'README.' + code + '.md';
+  document.querySelector('[data-text="manual"]').href = 'https://github.com/Gameyang/MonitorSurround-web/blob/main/' + guide;
 }
 
 const url = new URL(location.href);
