@@ -46,10 +46,11 @@ internal sealed partial class LayoutPlot : Control
         DoubleBuffered = true;
         ResizeRedraw = true;
         BackColor = MainForm.Background;
-        AccessibleName = "3D 배치 · 음원과 스피커를 끌어서 이동";
+        AccessibleName = L.T("3D 배치 · 음원과 스피커를 끌어서 이동", "3D layout · Drag the sound source and speakers",
+            "3D配置 · 音源とスピーカーをドラッグして移動", "3D 布局 · 拖动音源和扬声器以移动");
         AccessibleRole = AccessibleRole.Graphic;
-        labelFont = new Font("Malgun Gothic", 9f, FontStyle.Bold);
-        smallFont = new Font("Malgun Gothic", 8f);
+        labelFont = new Font(L.Font, 9f, FontStyle.Bold);
+        smallFont = new Font(L.Font, 8f);
     }
 
     protected override void Dispose(bool disposing)
@@ -292,7 +293,8 @@ internal sealed partial class LayoutPlot : Control
         using var compass = new Pen(MainForm.Muted, 1.6f * unit) { EndCap = LineCap.ArrowAnchor };
         graphics.DrawLine(compass, center, new PointF(center.X - MathF.Sin(yaw) * 23 * unit,
             center.Y - MathF.Cos(yaw) * 23 * unit));
-        Caption(graphics, front ? "위" : "앞", center.X, center.Y + 14 * unit, MainForm.Muted);
+        Caption(graphics, front ? L.T("위", "Up", "上", "上方") : L.T("앞", "Front", "前", "前方"),
+            center.X, center.Y + 14 * unit, MainForm.Muted);
     }
 
     private void DrawHeight(Graphics graphics, float scale, Vector3 position, Color color)
@@ -316,7 +318,8 @@ internal sealed partial class LayoutPlot : Control
         foreach (int sign in new[] { -1, 1 })
             graphics.FillRoundedRectangle(ear, new RectangleF(center.X + (10 * sign - 3) * unit,
                 center.Y - 1 * unit, 6 * unit, 11 * unit), new SizeF(2 * unit, 2 * unit));
-        Caption(graphics, "청취 위치", center.X, center.Y + 34 * unit, MainForm.Foreground);
+        Caption(graphics, L.T("청취 위치", "Listening position", "リスニング位置", "聆听位置"),
+            center.X, center.Y + 34 * unit, MainForm.Foreground);
     }
 
     private void DrawSpeaker(Graphics graphics, float scale, RoomSpeaker item)
@@ -348,7 +351,8 @@ internal sealed partial class LayoutPlot : Control
         graphics.DrawLine(line, center.X - 9 * u, center.Y + 19 * u, center.X + 9 * u, center.Y + 19 * u);
         Caption(graphics, $"#{item.Index}", center.X, center.Y - 1 * u, color, bold: true);
         if (item.Original || !item.Setup.Enabled)
-            Caption(graphics, item.Original ? "원본" : "꺼짐", center.X, center.Y - 31 * u, color);
+            Caption(graphics, item.Original ? L.T("원본", "Original", "元の出力", "原始输出") : L.T("꺼짐", "Off", "オフ", "关闭"),
+                center.X, center.Y - 31 * u, color);
     }
 
     private void DrawMusic(Graphics graphics, PointF point, float scale)
@@ -372,7 +376,7 @@ internal sealed partial class LayoutPlot : Control
             bool Covers(PointF center) => Math.Abs(label.X - center.X) < 48 * u && Math.Abs(label.Y - center.Y) < 32 * u;
             if (label.X < 23 * u || label.X > Width - 23 * u || label.Y < 14 * u || label.Y > Height - 14 * u ||
                 Covers(Origin) || speakers.Any(item => Covers(Project(item.Setup.Center, scale)))) continue;
-            Caption(graphics, "음원", label.X, label.Y, MusicColor, bold: true);
+            Caption(graphics, L.T("음원", "Source", "音源", "音源"), label.X, label.Y, MusicColor, bold: true);
             break;
         }
     }

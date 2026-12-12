@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <Compile Include="../localization/L.cs" Link="L.cs" />
     <Compile Include="../DeviceMixOutput.cs" Link="DeviceMixOutput.cs" />
     <Compile Include="../LiveInputBuffer.cs" Link="LiveInputBuffer.cs" />
     <Compile Include="../SpatialAudio.cs" Link="SpatialAudio.cs" />

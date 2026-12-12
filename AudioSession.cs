@@ -16,7 +16,9 @@ internal enum PlaybackTest
 
 internal sealed record Endpoint(string Id, string Name, bool Display, bool Default, string Label)
 {
-    public override string ToString() => Label + (Default ? " · Windows 기본" : "");
+    public override string ToString() => Default
+        ? L.F("{0} · Windows 기본", "{0} · Windows default", "{0} · Windows既定", "{0} · Windows 默认", Label)
+        : Label;
 
     public static Endpoint? GetDefault()
     {
@@ -119,7 +121,8 @@ internal sealed class AudioSession : IDisposable
     private Task? reader;
     private bool disposed;
 
-    public string Format => $"{source.Format.Channels}채널 · {source.Format.SampleRate / 1000.0:0.#} kHz";
+    public string Format => L.F("{0}채널 · {1:0.#} kHz", "{0} ch · {1:0.#} kHz",
+        "{0}チャンネル · {1:0.#} kHz", "{0} 声道 · {1:0.#} kHz", source.Format.Channels, source.Format.SampleRate / 1000.0);
     public int OutputCount => active.Length;
     public int RawOutputCount => active.Count(output => output.Player is DeviceMixOutput { RawActive: true });
     public int SelectedOutputCount => speakers.Length;
@@ -143,7 +146,9 @@ internal sealed class AudioSession : IDisposable
         this.testing = testing;
         this.position = testing ? null : position;
         liveInput = live ? new LiveInputBuffer(source) : null;
-        context = SynchronizationContext.Current ?? throw new InvalidOperationException("Windows UI 컨텍스트가 필요합니다.");
+        context = SynchronizationContext.Current ?? throw new InvalidOperationException(L.T(
+            "Windows UI 컨텍스트가 필요합니다.", "A Windows UI context is required.",
+            "WindowsのUIコンテキストが必要です。", "需要 Windows UI 上下文。"));
     }
 
     public static AudioSession Start(Endpoint? input, string? wav, IReadOnlyList<(Endpoint, SpeakerSetup)> speakers,
@@ -151,16 +156,27 @@ internal sealed class AudioSession : IDisposable
         bool mirrorDefault = false, bool raw = false, bool endpointMix = false, bool compensateSource = true,
         SoundPosition? position = null)
     {
-        if (mirrorDefault && input == null) throw new InvalidOperationException("Windows 기본 재생 장치를 찾을 수 없습니다.");
+        if (mirrorDefault && input == null) throw new InvalidOperationException(L.T(
+            "Windows 기본 재생 장치를 찾을 수 없습니다.", "The Windows default playback device could not be found.",
+            "Windowsの既定の再生デバイスが見つかりません。", "找不到 Windows 默认播放设备。"));
         if (input != null && mirrorDefault)
             speakers = speakers.Where(pair => !Matches(pair.Item1.Id, input.Id)).ToArray();
         if (speakers.Count == 0) throw new InvalidOperationException(mirrorDefault
-            ? "Windows 기본 스피커에 더해 소리를 보낼 장치를 한 대 이상 선택하세요."
-            : "출력할 장치를 한 대 이상 선택하세요.");
+            ? L.T("Windows 기본 스피커에 더해 소리를 보낼 장치를 한 대 이상 선택하세요.",
+                "Select at least one device to play alongside the Windows default speakers.",
+                "Windowsの既定のスピーカーに加えて再生するデバイスを1台以上選択してください。",
+                "请至少选择一台与 Windows 默认扬声器一起播放的设备。")
+            : L.T("출력할 장치를 한 대 이상 선택하세요.", "Select at least one output device.",
+                "出力デバイスを1台以上選択してください。", "请至少选择一台输出设备。"));
         if (input != null && speakers.Any(pair => Matches(pair.Item1.Id, input.Id)))
-            throw new InvalidOperationException("소리를 받을 장치는 출력 목록에서 해제하세요. 같은 장치를 선택하면 소리가 되돌아옵니다.");
+            throw new InvalidOperationException(L.T(
+                "소리를 받을 장치는 출력 목록에서 해제하세요. 같은 장치를 선택하면 소리가 되돌아옵니다.",
+                "Deselect the input device from the output list. Using it for both causes audio feedback.",
+                "入力デバイスを出力一覧で選択解除してください。同じデバイスを使うと音がループします。",
+                "请在输出列表中取消选中输入设备。同时用于输入和输出会造成音频回授。"));
         if (input == null && wav == null && test == PlaybackTest.None)
-            throw new InvalidOperationException("재생할 WAV 파일을 선택하세요.");
+            throw new InvalidOperationException(L.T("재생할 WAV 파일을 선택하세요.", "Select a WAV file to play.",
+                "再生するWAVファイルを選択してください。", "请选择要播放的 WAV 文件。"));
 
         using var enumerator = new MMDeviceEnumerator();
         MMDevice? captureDevice = input == null ? null : enumerator.GetDevice(input.Id);
@@ -302,7 +318,8 @@ internal sealed class AudioSession : IDisposable
         foreach (var endpoint in speakers)
             OpenOutput(enumerator, endpoint, layout[endpoint.Id], bufferMs, farthest);
         if (outputs.Count == 0)
-            throw new InvalidOperationException("출력을 열 수 없습니다. " + string.Join(" ", Warnings));
+            throw new InvalidOperationException(L.F("출력을 열 수 없습니다. {0}", "Could not open the outputs. {0}",
+                "出力を開けませんでした。 {0}", "无法打开输出。 {0}", string.Join(" ", Warnings)));
 
         lock (captureGate)
         {
@@ -383,7 +400,8 @@ internal sealed class AudioSession : IDisposable
             capture.RecordingStopped += (_, args) =>
             {
                 if (!disposed)
-                    StatusChanged?.Invoke(this, args.Exception?.Message ?? "시스템 오디오 수신이 종료됐습니다.", true);
+                    StatusChanged?.Invoke(this, args.Exception?.Message ?? L.T("시스템 오디오 수신이 종료됐습니다.",
+                        "System audio capture ended.", "システム音声の取り込みが終了しました。", "系统音频采集已结束。"), true);
             };
             capture.StartRecording();
         }
@@ -433,7 +451,7 @@ internal sealed class AudioSession : IDisposable
         UpdateOutputs(remaining);
         if (error != null || remaining.Length == 0)
         {
-            var message = error == null ? "재생이 끝났습니다." : $"{output.Device.Label} · {error.Message}";
+            var message = error == null ? L.PlaybackCompleted : $"{output.Device.Label} · {error.Message}";
             StatusChanged?.Invoke(this, message, remaining.Length == 0);
         }
     }

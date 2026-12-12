@@ -91,7 +91,10 @@ internal sealed class SourceFormat
             format.SampleRate is < 8000 or > 192000 || format.Channels is < 1 or > 18 ||
             format.BlockAlign != format.Channels * (format.BitsPerSample / 8))
         {
-            throw new NotSupportedException("PCM 8·16·24·32비트 또는 32비트 float 입력이 필요합니다.");
+            throw new NotSupportedException(L.T("PCM 8·16·24·32비트 또는 32비트 float 입력이 필요합니다.",
+                "Input must be 8-, 16-, 24-, or 32-bit PCM or 32-bit float.",
+                "入力には8・16・24・32ビットPCMまたは32ビット浮動小数点形式が必要です。",
+                "输入必须为 8、16、24 或 32 位 PCM，或 32 位浮点格式。"));
         }
 
         sampleBytes = format.BitsPerSample / 8;
@@ -102,7 +105,9 @@ internal sealed class SourceFormat
             4 => [Directions[0], Directions[1], Directions[4], Directions[5]],
             6 => [Directions[0], Directions[1], Directions[2], Directions[3], Directions[9], Directions[10]],
             8 => [Directions[0], Directions[1], Directions[2], Directions[3], Directions[4], Directions[5], Directions[9], Directions[10]],
-            _ => throw new NotSupportedException("입력 채널에 스피커 위치 정보가 없습니다.")
+            _ => throw new NotSupportedException(L.T("입력 채널에 스피커 위치 정보가 없습니다.",
+                "The input channels have no speaker position information.",
+                "入力チャンネルにスピーカーの位置情報がありません。", "输入声道缺少扬声器位置信息。"))
         } : FromMask(mask, format.Channels);
     }
 
@@ -149,7 +154,9 @@ internal sealed class SourceFormat
     private static Vector3[] FromMask(uint mask, int count)
     {
         if (mask >> Directions.Length != 0 || BitOperations.PopCount(mask) != count)
-            throw new NotSupportedException("지원하지 않는 WAV 스피커 채널 배치입니다.");
+            throw new NotSupportedException(L.T("지원하지 않는 WAV 스피커 채널 배치입니다.",
+                "The WAV speaker channel layout is unsupported.", "このWAVのスピーカーチャンネル配置には対応していません。",
+                "不支持此 WAV 扬声器声道布局。"));
 
         return Directions.Where((_, index) => (mask & (1u << index)) != 0).ToArray();
     }
@@ -189,7 +196,8 @@ internal sealed class SpatialMixer
     public void UpdateLayout(IReadOnlyList<SpeakerSetup> outputs, SoundPosition? position)
     {
         if (outputs.Count != outputCount)
-            throw new ArgumentException("The number of playback outputs cannot change.", nameof(outputs));
+            throw new ArgumentException(L.T("재생 출력 수를 변경할 수 없습니다.", "The number of playback outputs cannot change.",
+                "再生出力の数は変更できません。", "无法更改播放输出的数量。"), nameof(outputs));
         if (mode != OutputMode.Direct)
             requestedMatrix = BuildMatrix(outputs, position);
     }

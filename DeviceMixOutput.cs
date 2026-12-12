@@ -42,13 +42,17 @@ internal sealed class DeviceMixOutput(MMDevice device, bool raw) : IWavePlayer
     {
         var format = waveProvider.WaveFormat;
         if (format.Encoding != WaveFormatEncoding.IeeeFloat || format.Channels != 2 || format.BitsPerSample != 32)
-            throw new ArgumentException("The output source must provide 32-bit stereo float samples.", nameof(waveProvider));
+            throw new ArgumentException(L.T("출력 소스는 32비트 스테레오 부동소수점 샘플을 제공해야 합니다.",
+                "The output source must provide 32-bit stereo float samples.",
+                "出力ソースには32ビットのステレオ浮動小数点サンプルが必要です。",
+                "输出源必须提供 32 位立体声浮点采样。"), nameof(waveProvider));
 
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (worker != null) throw new InvalidOperationException("Output is already initialized.");
+            if (worker != null) throw new InvalidOperationException(L.T("출력이 이미 초기화되었습니다.",
+                "Output is already initialized.", "出力はすでに初期化されています。", "输出已初始化。"));
             var thread = new Thread(() => Render(waveProvider, ready)) { IsBackground = true, Name = "Monitor Surround WASAPI" };
             thread.SetApartmentState(ApartmentState.MTA);
             thread.Start();
@@ -63,7 +67,8 @@ internal sealed class DeviceMixOutput(MMDevice device, bool raw) : IWavePlayer
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             if (worker == null || workerExited || OutputWaveFormat == null)
-                throw new InvalidOperationException("Output is unavailable.");
+                throw new InvalidOperationException(L.T("출력을 사용할 수 없습니다.",
+                    "Output is unavailable.", "出力を利用できません。", "输出不可用。"));
             state = PlaybackState.Playing;
             control.Set();
         }
@@ -398,7 +403,8 @@ internal sealed class DeviceMixOutput(MMDevice device, bool raw) : IWavePlayer
                 using var binary = new BinaryWriter(bytes);
                 format.Serialize(binary);
                 var payload = bytes.GetBuffer().AsSpan(0, (int)bytes.Length);
-                if (payload.Length < 44) throw new NotSupportedException("Incomplete endpoint mix format.");
+                if (payload.Length < 44) throw new NotSupportedException(L.T("출력 장치의 믹스 형식이 불완전합니다.",
+                    "Incomplete endpoint mix format.", "出力デバイスのミックス形式が不完全です。", "输出设备的混音格式不完整。"));
                 validBits = BinaryPrimitives.ReadUInt16LittleEndian(payload[22..]);
                 if (validBits == 0) validBits = format.BitsPerSample;
                 mask = BinaryPrimitives.ReadUInt32LittleEndian(payload[24..]);
@@ -412,13 +418,18 @@ internal sealed class DeviceMixOutput(MMDevice device, bool raw) : IWavePlayer
             if ((!pcm && !floatingPoint) || (floatingPoint && format.BitsPerSample is not (32 or 64)) ||
                 (pcm && format.BitsPerSample is not (8 or 16 or 24 or 32)) || validBits <= 0 ||
                 validBits > format.BitsPerSample || format.Channels < 1 || BlockAlign != format.Channels * sampleBytes)
-                throw new NotSupportedException($"Unsupported endpoint mix format ({format}).");
+                throw new NotSupportedException(L.F("지원하지 않는 출력 장치 믹스 형식입니다 ({0}).",
+                    "Unsupported endpoint mix format ({0}).", "出力デバイスのミックス形式に対応していません（{0}）。",
+                    "不支持此输出设备混音格式（{0}）。", format));
 
             mono = format.Channels == 1;
             const uint frontStereo = 0b11;
             if (!mono && (mask == 0 ? format.Channels != 2 : (mask & frontStereo) != frontStereo ||
                 BitOperations.PopCount(mask) != format.Channels))
-                throw new NotSupportedException("The endpoint mix format needs front left and front right channels.");
+                throw new NotSupportedException(L.T("출력 장치의 믹스 형식에 전면 왼쪽과 오른쪽 채널이 필요합니다.",
+                    "The endpoint mix format needs front left and front right channels.",
+                    "出力デバイスのミックス形式には前方の左右チャンネルが必要です。",
+                    "输出设备的混音格式必须包含前左和前右声道。"));
 
             pcmShift = format.BitsPerSample - validBits;
             pcmScale = pcm ? 1L << (validBits - 1) : 0;

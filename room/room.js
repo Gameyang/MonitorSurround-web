@@ -90,14 +90,21 @@ for (const sign of [-1, 1]) {
     cup.rotation.z = sign * -0.13;
 }
 ring(listener, 0.18, 0.007, 0xa1c7df, vector(0, -0.12, 0));
-const listenerLabel = label('listener', '청취 위치');
+const languages = {
+    ko: { room: '3D 공간', listener: '청취 위치', source: '음원', original: '원본', off: '꺼짐', up: '위', front: '앞' },
+    en: { room: '3D room', listener: 'Listener', source: 'Source', original: 'Main', off: 'Off', up: 'Up', front: 'Front' },
+    ja: { room: '3D 空間', listener: '聴取位置', source: '音源', original: '既定', off: 'オフ', up: '上', front: '前' },
+    'zh-CN': { room: '3D 空间', listener: '聆听位置', source: '声源', original: '原始', off: '关闭', up: '上方', front: '前方' }
+};
+let words = languages.ko;
+const listenerLabel = label('listener', words.listener);
 const source = new THREE.Group();
 scene.add(source);
 mesh(source, new THREE.SphereGeometry(0.07, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0xffbe65 }), vector());
 ring(source, 0.14, 0.008, 0xffbf61, vector());
 const sourceLabel = label('source', '♪');
-const sourceText = label('source-text', '음원');
+const sourceText = label('source-text', words.source);
 sourceLabel.dataset.index = sourceText.dataset.index = '0';
 
 function lines(color, opacity) {
@@ -223,7 +230,7 @@ function updateDisplay(item) {
     }
     model.top = tall / 2 + 0.015;
     model.halfWidth = wide / 2;
-    size.textContent = item.original ? '원본' : !item.enabled ? '꺼짐' : panel ? Math.round(panel.Inches) + '″' : '';
+    size.textContent = item.original ? words.original : !item.enabled ? words.off : panel ? Math.round(panel.Inches) + '″' : '';
     for (const tag of tags) {
         tag.style.color = color;
         tag.classList.toggle('selected', selected);
@@ -305,7 +312,7 @@ function updateCamera() {
     grid.position.y = front ? 0 : floorY;
     grid.position.z = front ? -3 : 0;
     floor.visible = !front;
-    document.getElementById('axis').textContent = front ? '위' : '앞';
+    document.getElementById('axis').textContent = front ? words.up : words.front;
     document.getElementById('arrow').style.transform = 'rotate(' + yaw + 'rad)';
     const ruler = document.getElementById('ruler');
     let step = 0.5;
@@ -353,7 +360,9 @@ function render() {
         const side = model.halfWidth * scale + 36;
         badge(model.title, top, 26, [[0, -15], [-side, 0], [side, 0], [0, -36], [0, 10], [-side, 20], [side, 20]]);
     }
-    badge(sourceText, source.position, 14, [[34, 0], [-34, 0], [0, -28], [0, 28]]);
+    const halfText = Math.max(14, Math.ceil(sourceText.offsetWidth / 2));
+    const labelOffset = 26 + halfText;
+    badge(sourceText, source.position, halfText, [[labelOffset, 0], [-labelOffset, 0], [0, -30], [0, 30]]);
     renderer.render(scene, camera);
 }
 
@@ -451,7 +460,17 @@ window.addEventListener('wheel', event => {
 }, { passive: false });
 window.addEventListener('resize', resize);
 window.chrome.webview.addEventListener('message', event => {
-    if ('view' in event.data) setView(event.data.view);
+    if ('language' in event.data) {
+        const code = event.data.language;
+        if (!Object.hasOwn(languages, code)) return;
+        document.documentElement.lang = code;
+        words = languages[code];
+        document.title = 'Monitor Surround · ' + words.room;
+        listenerLabel.textContent = words.listener;
+        sourceText.textContent = words.source;
+        if (state) updateState(state);
+    }
+    else if ('view' in event.data) setView(event.data.view);
     else if ('orbit' in event.data) {
         view = 0;
         yaw += radians(event.data.orbit);

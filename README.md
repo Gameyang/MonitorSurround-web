@@ -2,9 +2,11 @@
 
 # Monitor Surround
 
+[한국어](https://gameyang.github.io/MonitorSurround-web/?lang=ko) · [English](https://gameyang.github.io/MonitorSurround-web/?lang=en) · [日本語](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [简体中文](https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN)
+
 HDMI·DisplayPort 모니터와 TV의 내장 스피커로 음악, 게임, 영화 소리를 함께 재생하는 Windows x64 앱입니다. 재생을 멈추지 않고 3D 화면에서 음원과 모니터의 거리, 높이, 각도를 조정할 수 있습니다.
 
-**[Windows 설치 파일](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/MonitorSurround-Setup-x64.exe)** · [포터블 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/MonitorSurround-Portable-x64.zip) · [다운로드 페이지](https://gameyang.github.io/MonitorSurround-web/) · [릴리스 정보](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.0.0)
+**[Windows 설치 파일](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [포터블 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [다운로드 페이지](https://gameyang.github.io/MonitorSurround-web/) · [릴리스 정보](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0)
 
 <img src="docs/room.png" width="620" alt="가로 모니터 두 대와 세로 모니터 한 대를 배치한 예시">
 
@@ -13,7 +15,20 @@ HDMI·DisplayPort 모니터와 TV의 내장 스피커로 음악, 게임, 영화 
 - **설치형**은 현재 사용자 계정에 설치됩니다. Windows 시작 메뉴에서 **Monitor Surround**를 검색하세요. 바탕 화면 바로 가기는 설치할 때 선택할 수 있습니다.
 - **포터블**은 ZIP을 풀고 `MonitorSurround.exe`를 실행하세요.
 - .NET 런타임을 포함합니다. 3D 보기는 WebGL과 [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)을 사용합니다. 3D 화면을 열 수 없을 때는 기본 배치 보기가 표시됩니다.
-- v1.0.0은 코드 서명이 없습니다. 다운로드한 파일에 `Get-FileHash .\파일이름 -Algorithm SHA256`을 실행해 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.0.0/SHA256SUMS.txt)와 대조할 수 있습니다.
+- v1.1.0은 코드 서명이 없습니다. 다운로드한 파일에 `Get-FileHash .\파일이름 -Algorithm SHA256`을 실행해 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt)와 대조할 수 있습니다.
+
+### 언어 설정
+
+- 홈페이지는 브라우저의 기본 언어를 사용합니다. 오른쪽 위에서 선택한 언어는 브라우저에 저장됩니다.
+- 설치할 때 언어를 선택할 수 있습니다. 앱은 저장된 언어를 먼저 사용하고, 설정이 없으면 설치 언어 또는 Windows 표시 언어를 따릅니다. 지원하지 않는 언어의 기본값은 영어입니다.
+- 앱에서 **정지**를 누른 뒤 상단 언어 목록에서 한국어, English, 日本語, 简体中文 중 하나를 선택하세요. 현재 배치를 유지한 채 창이 다시 열립니다. 언어는 `%LOCALAPPDATA%\MonitorSurround\language.txt`에 저장되고 스피커 설정은 **배치 저장**을 눌러야 기록됩니다.
+- 한 번만 다른 언어로 실행하려면 `MonitorSurround.exe --language en`을 사용하세요. `ko`, `en`, `ja`, `zh-CN`을 지원합니다.
+
+### 설치 확인과 제거
+
+설치 파일과 포터블 앱에 코드 서명이 없어 Windows에서 알 수 없는 게시자로 표시될 수 있습니다. [SmartScreen 경고와 다운로드 파일 확인 방법](https://gameyang.github.io/MonitorSurround-web/?lang=ko#smartscreen)을 참고하세요.
+
+설치형은 Windows **설정 → 앱 → 설치된 앱 → Monitor Surround → 제거**에서 삭제합니다. 포터블 또는 초기 개발판은 앱을 종료한 뒤 해당 실행 파일과 그 파일을 가리키는 바로 가기를 삭제합니다. 다른 버전에서도 배치를 사용하려면 `%LOCALAPPDATA%\MonitorSurround`의 설정을 유지하세요.
 
 ## 여러 모니터에서 동시에 듣기
 

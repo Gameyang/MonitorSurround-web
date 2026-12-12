@@ -16,6 +16,16 @@ a:hover { color: var(--mint); }
 a:focus-visible, summary:focus-visible { outline: 3px solid #ffc777; outline-offset: 4px; }
 .brand { gap: 12px; font-size: 20px; letter-spacing: -.04em; font-weight: 700; }
 nav, footer { gap: 26px; font-size: 14px; color: var(--sub); }
+.language:not([hidden]) { display: flex; align-items: center; gap: 6px; color: var(--mint); }
+.language select { border: 1px solid #3e526b; border-radius: 8px; padding: 7px 8px; background: #132135; color: #e8f1fa; font: inherit; cursor: pointer; }
+.language select:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+html:lang(ja) body, html:lang(zh) body { word-break: normal; line-break: strict; }
+html:lang(ja) body { font-family: "Yu Gothic UI", "Hiragino Kaku Gothic ProN", sans-serif; }
+html:lang(zh) body { font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif; }
+html:lang(en) h1 { font-size: clamp(40px, 4.25vw, 61px); letter-spacing: -.055em; }
+html:lang(ja) h1 { font-size: clamp(36px, 4.05vw, 56px); }
+details code { display: block; font-size: 14px; color: #d7e7f4; overflow-wrap: anywhere; }
+.verification { margin-top: 12px; color: var(--mint); }
 .hero { display: grid; grid-template-columns: 1fr 1.24fr; gap: 6%; align-items: center; padding: clamp(64px, 8vw, 106px) 0; }
 .version { margin: 0 0 23px; color: var(--mint); font: 600 13px/1.4 Consolas, monospace; letter-spacing: .08em; }
 .version span, figcaption span::before { display: inline-block; width: 7px; height: 7px; border-radius: 100%; margin: 0 8px 2px 0; background: var(--mint); }
@@ -62,11 +72,17 @@ footer span { margin-right: auto; }
   .hero { grid-template-columns: 1fr; gap: 44px; padding: 60px 0; }
   .intro, figure { width: min(100%, 670px); margin-inline: auto; }
   h1 { font-size: clamp(40px, 8vw, 60px); }
+  html:lang(en) h1, html:lang(ja) h1 { font-size: clamp(32px, 8vw, 56px); }
   .lead { max-width: 520px; }
   ol { grid-template-columns: 1fr; gap: 28px; }
 }
+@media (max-width: 660px) {
+  header { height: auto; flex-wrap: wrap; padding: 14px 0; gap: 10px; }
+  nav { width: 100%; }
+  .language { margin-left: auto; }
+  .language select { font-size: 14px; }
+}
 @media (max-width: 540px) {
-  header { height: 74px; }
   .brand { font-size: 16px; gap: 8px; }
   .brand img { width: 29px; height: 29px; }
   nav, footer { gap: 12px; font-size: 12px; }

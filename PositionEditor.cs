@@ -21,7 +21,13 @@ internal sealed class PositionEditor : TableLayoutPanel
         ColumnStyles.Add(new(SizeType.AutoSize));
         ColumnStyles.Add(new(SizeType.Percent, 100));
         ColumnStyles.Add(new(SizeType.Absolute, 100));
-        string[] names = ["거리", "좌우 X", "앞뒤 Y", "높이 Z"];
+        string[] names =
+        [
+            L.T("거리", "Distance", "距離", "距离"),
+            L.T("좌우 X", "Left/right X", "左右 X", "左右 X"),
+            L.T("앞뒤 Y", "Front/back Y", "前後 Y", "前后 Y"),
+            L.T("높이 Z", "Height Z", "高さ Z", "高度 Z")
+        ];
         for (int i = 0; i < names.Length; i++)
         {
             int index = i;
@@ -41,7 +47,8 @@ internal sealed class PositionEditor : TableLayoutPanel
             };
             var slider = new AdjustmentSlider(i == 0 ? 34.65f : 20f, radial: i == 0)
             {
-                AccessibleName = $"{names[i]} 조절", Dock = DockStyle.Fill, Margin = Padding.Empty
+                AccessibleName = L.F("{0} 조절", "Adjust {0}", "{0}を調整", "调整{0}", names[i]),
+                Dock = DockStyle.Fill, Margin = Padding.Empty
             };
             slider.Changed += value => Change(index, value);
             field.ValueChanged += (_, _) =>

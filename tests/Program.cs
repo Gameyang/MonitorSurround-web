@@ -25,6 +25,23 @@ Run("Independent channel delay and end drain", CheckDelay);
 Run("Live delay changes preserve queued audio and drain the active tail", CheckLiveDelay);
 Run("Short live audio survives a capture pause", CheckShortLiveAudio);
 Run("Independent render clock drift", CheckDrift);
+Run("Language selection, regional fallback and formatting", CheckLanguages);
+
+static void CheckLanguages()
+{
+    if (L.Resolve("ja", "ko-KR") != "ja" || L.Resolve(null, "zh-Hans") != "zh-CN" ||
+        L.Resolve("broken", "ko-KR") != "ko" || L.Resolve(null, "es-MX") != "en")
+        throw new Exception("Language fallback failed.");
+    var previous = L.Code;
+    var messages = new HashSet<string>();
+    for (int i = 0; i < L.Codes.Length; i++)
+    {
+        L.Initialize(L.Codes[i]);
+        if (L.F("한국어 {0}", "English {0}", "日本語 {0}", "简体中文 {0}", 7) != L.Names[i] + " 7" ||
+            !messages.Add(L.PlaybackCompleted)) throw new Exception("Localized messages failed.");
+    }
+    L.Initialize(previous);
+}
 
 static void Run(string name, Action check)
 {

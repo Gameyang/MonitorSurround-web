@@ -19,7 +19,7 @@ internal sealed partial class LayoutPlot
             var view = new WebView2
             {
                 Dock = DockStyle.Fill, Visible = false, DefaultBackgroundColor = MainForm.Background,
-                AccessibleName = "Three.js 모니터 배치",
+                AccessibleName = L.T("Three.js 모니터 배치", "Three.js display layout", "Three.js モニター配置", "Three.js 显示器布局"),
                 CreationProperties = new CoreWebView2CreationProperties
                 {
                     UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -64,7 +64,7 @@ internal sealed partial class LayoutPlot
         if (IsDisposed || browser == null) return;
         ready = false;
         browser.Visible = false;
-        RendererFailed?.Invoke("Three.js 화면을 열 수 없어 기본 배치 보기를 사용합니다. WebView2와 WebGL을 확인하세요.");
+        RendererFailed?.Invoke(L.T("Three.js 화면을 열 수 없어 기본 배치 보기를 사용합니다. WebView2와 WebGL을 확인하세요.", "Using the basic layout. Check WebView2 and WebGL to enable 3D.", "基本の配置画面を使用します。WebView2 と WebGL を確認してください。", "已切换为基本布局视图。请检查 WebView2 和 WebGL。"));
     }
 
     private void SendView()
@@ -97,6 +97,7 @@ internal sealed partial class LayoutPlot
         {
             case "ready":
                 ready = true;
+                browser!.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { language = L.Code }));
                 browser!.Visible = true;
                 SendView();
                 SendLayout();

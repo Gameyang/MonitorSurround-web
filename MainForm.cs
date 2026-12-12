@@ -21,55 +21,55 @@ internal sealed class MainForm : Form
     internal static readonly Color Muted = Color.FromArgb(169, 187, 210);
     internal static readonly Color Accent = Color.FromArgb(119, 237, 209);
     private static readonly Color Warning = Color.FromArgb(255, 190, 125);
-    private readonly ComboBox mode = MakeCombo("입력 방식");
-    private readonly ComboBox outputMode = MakeCombo("출력 방식");
-    private readonly ComboBox capture = MakeCombo("소리를 받을 장치");
-    private readonly CheckBox expand = new() { Text = "스테레오 서라운드 확장", AutoSize = true, Margin = new(0, 9, 12, 0) };
-    private readonly CheckBox raw = new() { Text = "RAW · 효과 우회", AutoSize = true, Margin = new(0, 9, 12, 0) };
-    private readonly CheckBox compensateSource = new() { Text = "원본 볼륨 보정", AutoSize = true, Margin = new(0, 9, 12, 0) };
-    private readonly NumericUpDown latency = new() { Minimum = 30, Maximum = 200, Value = 65, Width = 60, BackColor = Surface, ForeColor = Foreground, Margin = new(0, 6, 0, 0), AccessibleName = "버퍼 밀리초" };
-    private readonly TextBox file = new() { ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Surface, ForeColor = Foreground, Dock = DockStyle.Fill, AccessibleName = "WAV 파일" };
-    private readonly Button browse = Button("파일 열기");
-    private readonly Button refresh = Button("다시 검색");
-    private readonly Button singleTest = Button("장치 테스트");
-    private readonly Button sceneTest = Button("공간 테스트");
-    private readonly Button simultaneousTest = Button("동시 테스트");
-    private readonly Button save = Button("배치 저장");
-    private readonly Button start = Button("재생 시작", true);
-    private readonly Button stop = Button("정지");
-    private readonly Button settings = Button("Windows 소리 설정");
+    private readonly ComboBox mode = MakeCombo(L.T("입력 방식", "Input", "入力方法", "输入方式"));
+    private readonly ComboBox outputMode = MakeCombo(L.T("출력 방식", "Output", "出力方法", "输出方式"));
+    private readonly ComboBox capture = MakeCombo(L.T("소리를 받을 장치", "Audio input device", "入力デバイス", "音频输入设备"));
+    private readonly CheckBox expand = new() { Text = L.T("스테레오 서라운드 확장", "Expand stereo", "ステレオを拡張", "扩展立体声"), AutoSize = true, Margin = new(0, 9, 12, 0) };
+    private readonly CheckBox raw = new() { Text = L.T("RAW · 효과 우회", "RAW · Bypass effects", "RAW · 効果を無効化", "RAW · 绕过音效"), AutoSize = true, Margin = new(0, 9, 12, 0) };
+    private readonly CheckBox compensateSource = new() { Text = L.T("원본 볼륨 보정", "Match source level", "原音の音量補正", "补偿原始音量"), AutoSize = true, Margin = new(0, 9, 12, 0) };
+    private readonly NumericUpDown latency = new() { Minimum = 30, Maximum = 200, Value = 65, Width = 60, BackColor = Surface, ForeColor = Foreground, Margin = new(0, 6, 0, 0), AccessibleName = L.T("버퍼 밀리초", "Buffer in milliseconds", "バッファー（ミリ秒）", "缓冲（毫秒）") };
+    private readonly TextBox file = new() { ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Surface, ForeColor = Foreground, Dock = DockStyle.Fill, AccessibleName = L.T("WAV 파일", "WAV file", "WAV ファイル", "WAV 文件") };
+    private readonly Button browse = Button(L.T("파일 열기", "Open file", "開く", "打开文件"));
+    private readonly Button refresh = Button(L.T("다시 검색", "Rescan", "再検索", "重新扫描"));
+    private readonly Button singleTest = Button(L.T("장치 테스트", "Test device", "デバイス確認", "测试设备"));
+    private readonly Button sceneTest = Button(L.T("공간 테스트", "Test 3D", "空間テスト", "空间测试"));
+    private readonly Button simultaneousTest = Button(L.T("동시 테스트", "Test all", "同時テスト", "同时测试"));
+    private readonly Button save = Button(L.T("배치 저장", "Save layout", "配置を保存", "保存布局"));
+    private readonly Button start = Button(L.T("재생 시작", "Start", "再生開始", "开始播放"), true);
+    private readonly Button stop = Button(L.T("정지", "Stop", "停止", "停止"));
+    private readonly Button settings = Button(L.T("Windows 소리 설정", "Windows sound settings", "Windows サウンド設定", "Windows 声音设置"));
     private readonly Label summary = TextLabel("", Muted);
     private readonly Label defaultSource = TextLabel("", Foreground);
     private readonly Label hint = TextLabel("", Muted);
-    private readonly Label status = TextLabel("대기 중", Foreground);
+    private readonly Label status = TextLabel(L.T("대기 중", "Ready", "待機中", "就绪"), Foreground);
     private readonly DataGridView grid = new();
     private readonly LayoutPlot plot = new();
     private readonly PositionEditor coordinates = new();
     private readonly DisplayEditor panelEditor = new();
-    private readonly Button editPanel = Button("화면 설정");
+    private readonly Button editPanel = Button(L.T("화면 설정", "Display", "画面設定", "屏幕设置"));
     private DisplayPanel?[] panels = [];
     private DisplayInfo?[] physical = [];
     private bool editingPanel;
-    private readonly CheckBox effect = new() { Text = "위치 효과", AutoSize = true, Margin = new(6, 8, 18, 0) };
-    private readonly Button orbit = Button("입체");
-    private readonly Button topView = Button("평면");
-    private readonly Button frontView = Button("정면");
-    private readonly Label turnLabel = TextLabel("좌우 회전", Muted);
+    private readonly CheckBox effect = new() { Text = L.T("위치 효과", "Position effect", "位置効果", "位置效果"), AutoSize = true, Margin = new(6, 8, 18, 0) };
+    private readonly Button orbit = Button(L.T("입체", "3D", "立体", "立体"));
+    private readonly Button topView = Button(L.T("평면", "Top", "上面", "俯视"));
+    private readonly Button frontView = Button(L.T("정면", "Front", "正面", "正面"));
+    private readonly Label turnLabel = TextLabel(L.T("좌우 회전", "Yaw", "左右回転", "水平旋转"), Muted);
     private readonly PositionEditor.AdjustmentSlider turnSlider = new(180, linear: true)
     {
-        AccessibleName = "모니터 좌우 회전", Dock = DockStyle.Fill, Margin = new(8, 0, 8, 0)
+        AccessibleName = L.T("모니터 좌우 회전", "Display yaw", "モニターの左右回転", "显示器水平旋转"), Dock = DockStyle.Fill, Margin = new(8, 0, 8, 0)
     };
     private readonly NumericUpDown turnDegrees = new()
     {
-        AccessibleName = "모니터 회전 각도", Minimum = -180, Maximum = 180, DecimalPlaces = 1,
+        AccessibleName = L.T("모니터 회전 각도", "Display angle", "モニターの角度", "显示器旋转角度"), Minimum = -180, Maximum = 180, DecimalPlaces = 1,
         Width = 102, TextAlign = HorizontalAlignment.Right, BackColor = Background, ForeColor = Foreground,
         Anchor = AnchorStyles.Left, Margin = new(0, 0, 8, 0)
     };
-    private readonly Button faceListener = Button("청취자 방향");
+    private readonly Button faceListener = Button(L.T("청취자 방향", "Face listener", "聴取者に向ける", "朝向听者"));
     private readonly Button faceFront = Button("0°");
     private bool updatingAngle;
-    private readonly Button selectMusic = Button("음원");
-    private readonly Button resetPosition = Button("위치 초기화");
+    private readonly Button selectMusic = Button(L.T("음원", "Source", "音源", "声源"));
+    private readonly Button resetPosition = Button(L.T("위치 초기화", "Reset", "リセット", "重置位置"));
     private readonly Label selectedName = TextLabel("", Foreground);
     private readonly Label positionHint = TextLabel("", Muted);
     private SoundPosition music;
@@ -86,7 +86,11 @@ internal sealed class MainForm : Form
     private bool refreshing;
     private InputMode SelectedInput => (InputMode)mode.SelectedIndex;
 
-    public MainForm()
+    private readonly ComboBox language = MakeCombo(L.T("언어", "Language", "言語", "语言"));
+    internal sealed record ResumeState(Profile Settings, Rectangle Bounds, bool Maximized, string? DeviceId);
+    public ResumeState? Resume { get; private set; }
+
+    public MainForm(ResumeState? resume = null)
     {
         Text = "Monitor Surround";
         using var iconStream = typeof(MainForm).Assembly.GetManifestResourceStream("MonitorSurround.ico")!;
@@ -94,12 +98,19 @@ internal sealed class MainForm : Form
         AccessibleName = Text;
         BackColor = Background;
         ForeColor = Foreground;
-        Font = new Font("Malgun Gothic", 9.5f);
+        Font = new Font(L.Font, 9.5f);
         AutoScaleMode = AutoScaleMode.Dpi;
         MinimumSize = new Size(1130, 748);
         ClientSize = new Size(1340, 855);
         StartPosition = FormStartPosition.CenterScreen;
-        profile = Profile.Load(out string? profileError);
+        string? profileError = null;
+        profile = resume?.Settings ?? Profile.Load(out profileError);
+        if (resume != null)
+        {
+            StartPosition = FormStartPosition.Manual;
+            Bounds = resume.Bounds;
+            if (resume.Maximized) WindowState = FormWindowState.Maximized;
+        }
         music = profile.Music is { X: >= -20 and <= 20, Y: >= -20 and <= 20, Z: >= -20 and <= 20 } saved
             ? saved : SoundPosition.Default;
         effect.Checked = profile.PositionEffect;
@@ -115,10 +126,10 @@ internal sealed class MainForm : Form
         layout.Controls.Add(BuildWorkspace(), 0, 2);
         layout.Controls.Add(BuildFooter(), 0, 3);
 
-        mode.Items.AddRange(["시스템 오디오", "WAV 파일", "기본 출력 복제"]);
+        mode.Items.AddRange([L.T("시스템 오디오", "System audio", "システム音声", "系统音频"), L.T("WAV 파일", "WAV file", "WAV ファイル", "WAV 文件"), L.T("기본 출력 복제", "Mirror default", "既定の出力を複製", "复制默认输出")]);
         InputMode initialMode = profile.Input ?? (profile.WavMode ? InputMode.Wav : InputMode.SystemAudio);
         mode.SelectedIndex = Enum.IsDefined(initialMode) ? (int)initialMode : (int)InputMode.DefaultMirror;
-        outputMode.Items.AddRange(["공간 분배", "동시 출력"]);
+        outputMode.Items.AddRange([L.T("공간 분배", "Spatial", "空間分配", "空间分配"), L.T("동시 출력", "Simultaneous", "同時出力", "同时输出")]);
         selectedSimultaneous = profile.Simultaneous;
         outputMode.SelectedIndex = SelectedInput == InputMode.DefaultMirror || selectedSimultaneous ? 1 : 0;
         file.Text = profile.WavPath ?? "";
@@ -142,7 +153,7 @@ internal sealed class MainForm : Form
         capture.SelectedIndexChanged += (_, _) => UpdateControls();
         browse.Click += (_, _) =>
         {
-            using var picker = new OpenFileDialog { Filter = "WAV 오디오 (*.wav)|*.wav", Title = "재생할 WAV 파일 선택" };
+            using var picker = new OpenFileDialog { Filter = L.T("WAV 오디오 (*.wav)|*.wav", "WAV audio (*.wav)|*.wav", "WAV オーディオ (*.wav)|*.wav", "WAV 音频 (*.wav)|*.wav"), Title = L.T("재생할 WAV 파일 선택", "Select a WAV file", "再生する WAV ファイルを選択", "选择要播放的 WAV 文件") };
             if (picker.ShowDialog(this) == DialogResult.OK)
             {
                 file.Text = picker.FileName;
@@ -153,11 +164,11 @@ internal sealed class MainForm : Form
         refresh.Click += (_, _) => Try(() =>
         {
             RefreshDevices();
-            ShowStatus($"출력 장치 {devices.Length}개를 찾았습니다.");
+            ShowStatus(L.F("출력 장치 {0}개를 찾았습니다.", "Outputs found: {0}.", "出力デバイスを {0} 台検出しました。", "找到 {0} 个输出设备。", devices.Length));
         });
         save.Click += (_, _) => Try(SaveProfile);
         start.Click += (_, _) => Try(() => Play());
-        stop.Click += (_, _) => End("정지했습니다.");
+        stop.Click += (_, _) => End(L.T("정지했습니다.", "Stopped.", "停止しました。", "已停止。"));
         singleTest.Click += (_, _) => Try(() => Play(PlaybackTest.Device));
         sceneTest.Click += (_, _) => Try(() => Play(PlaybackTest.Spatial));
         simultaneousTest.Click += (_, _) => Try(() => Play(PlaybackTest.Simultaneous));
@@ -210,6 +221,8 @@ internal sealed class MainForm : Form
         Shown += (_, _) =>
         {
             Try(RefreshDevices);
+            if (resume?.DeviceId != null)
+                SelectItem(Array.FindIndex(devices, item => item.Id == resume.DeviceId) + 1);
             plot.StartRenderer();
             if (profileError != null) ShowStatus(profileError, true);
         };
@@ -247,21 +260,27 @@ internal sealed class MainForm : Form
         logo.Disposed += (_, _) => logo.Image?.Dispose();
         top.Controls.Add(logo, 0, 0);
         top.Controls.Add(title, 1, 0);
-        top.Controls.Add(Row(settings, save), 2, 0);
+        language.Dock = DockStyle.None;
+        language.Width = 122;
+        language.Margin = new(0, 6, 12, 0);
+        language.Items.AddRange(L.Names);
+        language.SelectedIndex = Array.IndexOf(L.Codes, L.Code);
+        language.SelectionChangeCommitted += (_, _) => BeginInvoke(() => Try(SwitchLanguage));
+        top.Controls.Add(Row(language, settings, save), 2, 0);
         return top;
     }
 
     private Control BuildInput()
     {
         var card = Card(3, 3);
-        card.ColumnStyles.Add(new(SizeType.Absolute, 173));
+        card.ColumnStyles.Add(new(SizeType.Absolute, 211));
         card.ColumnStyles.Add(new(SizeType.Percent, 100));
         card.ColumnStyles.Add(new(SizeType.AutoSize));
         card.RowStyles.Add(new(SizeType.Absolute, 22));
         card.RowStyles.Add(new(SizeType.Absolute, 34));
         card.RowStyles.Add(new(SizeType.Percent, 100));
-        card.Controls.Add(TextLabel("입력 방식", Muted), 0, 0);
-        var inputLabel = TextLabel("소리를 받을 장치 또는 파일", Muted);
+        card.Controls.Add(TextLabel(L.T("입력 방식", "Input", "入力方法", "输入方式"), Muted), 0, 0);
+        var inputLabel = TextLabel(L.T("소리를 받을 장치 또는 파일", "Input device or file", "入力デバイスまたはファイル", "输入设备或文件"), Muted);
         card.Controls.Add(inputLabel, 1, 0);
         card.Controls.Add(mode, 0, 1);
         var sourceField = new Panel { Dock = DockStyle.Fill, Margin = new(0, 2, 0, 0) };
@@ -296,11 +315,11 @@ internal sealed class MainForm : Form
             button.Padding = Padding.Empty;
             button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             button.MinimumSize = new Size(42, 36);
-            button.AccessibleName = delta < 0 ? "시점 왼쪽 회전" : "시점 오른쪽 회전";
+            button.AccessibleName = delta < 0 ? L.T("시점 왼쪽 회전", "Rotate view left", "視点を左に回転", "向左旋转视角") : L.T("시점 오른쪽 회전", "Rotate view right", "視点を右に回転", "向右旋转视角");
             button.Click += (_, _) => plot.OrbitBy(delta);
             return button;
         }
-        room.Controls.Add(Toolbar(Title("3D 공간"), effect, ViewStep("◀", -15), orbit, topView, frontView,
+        room.Controls.Add(Toolbar(Title(L.T("3D 공간", "3D room", "3D 空間", "3D 空间")), effect, ViewStep("◀", -15), orbit, topView, frontView,
             ViewStep("▶", 15)), 0, 0);
         room.Controls.Add(plot, 0, 1);
         var turn = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = new(0, 5, 0, 0) };
@@ -313,7 +332,7 @@ internal sealed class MainForm : Form
         turn.Controls.Add(faceFront, 3, 0);
         turn.Controls.Add(faceListener, 4, 0);
         room.Controls.Add(turn, 0, 2);
-        room.Controls.Add(TextLabel("우클릭 드래그로 회전  ·  Shift로 높이  ·  ◀ ▶ 시점  ·  휠 확대", Muted), 0, 3);
+        room.Controls.Add(TextLabel(L.T("우클릭 드래그로 회전  ·  Shift로 높이  ·  ◀ ▶ 시점  ·  휠 확대", "Right-drag to rotate  ·  Shift for height  ·  ◀ ▶ view  ·  Scroll to zoom", "右ドラッグで回転  ·  Shift で高さ  ·  ◀ ▶ 視点  ·  ホイールで拡大", "右键拖动旋转  ·  Shift 调整高度  ·  ◀ ▶ 视角  ·  滚轮缩放"), Muted), 0, 3);
         panels.Controls.Add(room, 0, 0);
         panels.SetRowSpan(room, 2);
 
@@ -322,7 +341,7 @@ internal sealed class MainForm : Form
         devicesCard.RowStyles.Add(new(SizeType.Absolute, 28));
         devicesCard.RowStyles.Add(new(SizeType.Percent, 100));
         devicesCard.RowStyles.Add(new(SizeType.Absolute, 42));
-        devicesCard.Controls.Add(Toolbar(Title("출력 장치"), refresh), 0, 0);
+        devicesCard.Controls.Add(Toolbar(Title(L.T("출력 장치", "Output devices", "出力デバイス", "输出设备")), refresh), 0, 0);
         devicesCard.Controls.Add(summary, 0, 1);
         ConfigureGrid();
         devicesCard.Controls.Add(grid, 0, 2);
@@ -364,9 +383,9 @@ internal sealed class MainForm : Form
         footer.RowStyles.Add(new(SizeType.Absolute, 42));
         footer.RowStyles.Add(new(SizeType.Percent, 100));
         outputMode.Dock = DockStyle.None;
-        outputMode.Width = 125;
-        footer.Controls.Add(Row(TextLabel("출력 방식", Muted), outputMode, expand, raw, compensateSource,
-            TextLabel("버퍼 ms", Muted), latency), 0, 0);
+        outputMode.Width = 165;
+        footer.Controls.Add(Row(TextLabel(L.T("출력 방식", "Output", "出力方法", "输出方式"), Muted), outputMode, expand, raw, compensateSource,
+            TextLabel(L.T("버퍼 ms", "Buffer ms", "バッファー ms", "缓冲 ms"), Muted), latency), 0, 0);
         footer.Controls.Add(Row(start, stop), 1, 0);
         status.AutoEllipsis = true;
         footer.Controls.Add(status, 0, 1);
@@ -378,7 +397,7 @@ internal sealed class MainForm : Form
     {
         grid.Dock = DockStyle.Fill;
         grid.Margin = Padding.Empty;
-        grid.AccessibleName = "출력 장치와 스피커 좌표";
+        grid.AccessibleName = L.T("출력 장치와 스피커 좌표", "Outputs and speaker positions", "出力とスピーカー座標", "输出设备和扬声器坐标");
         grid.BackgroundColor = Surface;
         grid.BorderStyle = BorderStyle.None;
         grid.GridColor = Border;
@@ -393,20 +412,25 @@ internal sealed class MainForm : Form
         grid.AllowUserToResizeRows = false;
         grid.MultiSelect = false;
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = "사용", Width = 56, SortMode = DataGridViewColumnSortMode.NotSortable });
+        grid.Columns.Add(new DataGridViewCheckBoxColumn { HeaderText = L.T("사용", "On", "使用", "启用"), Width = 56, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.Columns.Add(Column("#", 30, true));
-        var device = Column("장치", 126, true);
+        var device = Column(L.T("장치", "Device", "機器", "设备"), 126, true);
         device.MinimumWidth = 105;
         device.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
         grid.Columns.Add(device);
         grid.Columns.AddRange(Column("X", 58), Column("Y", 58), Column("Z", 58),
-            Column("폭", 56), Column("dB", 45), Column("지연", 57), Column("레벨", 57, true));
+            Column(L.T("폭", "Width", "幅", "宽度"), 56), Column("dB", 45), Column(L.T("지연", "Delay", "遅延", "延迟"), 57), Column(L.T("레벨", "Level", "レベル", "电平"), 57, true));
         for (int axis = 3; axis <= 5; axis++) grid.Columns[axis].Visible = false;
-        grid.Columns[6].ToolTipText = "좌우 스피커 간격 (m) · 화면 설정에서 크기와 회전을 조정합니다.";
+        foreach (int index in new[] { 0, 6, 8, 9 })
+        {
+            var column = grid.Columns[index];
+            column.Width = Math.Max(column.Width, TextRenderer.MeasureText(column.HeaderText, Font).Width + 14);
+        }
+        grid.Columns[6].ToolTipText = L.T("좌우 스피커 간격 (m) · 화면 설정에서 크기와 회전을 조정합니다.", "Speaker spacing (m) · Use Display to adjust size and rotation.", "左右のスピーカー間隔 (m) · 画面設定でサイズと回転を調整します。", "左右扬声器间距 (m) · 在屏幕设置中调整尺寸和旋转角度。");
         grid.Columns[6].DefaultCellStyle.Format = "0.##";
         grid.Columns[7].ToolTipText = "−30 ~ 0 dB";
-        grid.Columns[8].ToolTipText = "디스플레이 자체 지연 차이 보정";
-        grid.Columns[9].ToolTipText = "출력 신호의 피크 레벨 (dBFS)";
+        grid.Columns[8].ToolTipText = L.T("디스플레이 자체 지연 차이 보정", "Compensate for display latency", "ディスプレイ間の遅延を補正", "补偿显示器延迟差异");
+        grid.Columns[9].ToolTipText = L.T("출력 신호의 피크 레벨 (dBFS)", "Peak output (dBFS)", "出力のピークレベル (dBFS)", "输出信号峰值 (dBFS)");
         grid.CurrentCellDirtyStateChanged += (_, _) =>
         {
             if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewCheckBoxCell)
@@ -418,12 +442,12 @@ internal sealed class MainForm : Form
             if (TryNumber(args.FormattedValue, args.ColumnIndex, out decimal value))
             {
                 if (args.ColumnIndex != 6 || panels[args.RowIndex] is not { } panel || value <= panel.Width) return;
-                ShowStatus($"스피커 간격은 화면 가로 길이 {panel.Width:0.####} m까지 지정할 수 있습니다.", true);
+                ShowStatus(L.F("스피커 간격은 화면 가로 길이 {0:0.####} m까지 지정할 수 있습니다.", "Maximum spacing is the screen width ({0:0.####} m).", "最大間隔は画面幅の {0:0.####} m です。", "扬声器间距不能超过屏幕宽度 {0:0.####} m。", panel.Width), true);
                 args.Cancel = true;
                 return;
             }
             var (min, max) = Range(args.ColumnIndex);
-            ShowStatus($"{grid.Columns[args.ColumnIndex].HeaderText} 값은 {min} ~ {max} 범위로 입력하세요.", true);
+            ShowStatus(L.F("{0} 값은 {1} ~ {2} 범위로 입력하세요.", "Enter a value between {1} and {2} for {0}.", "{0} は {1} から {2} の範囲で入力してください。", "请将{0}设为 {1} 至 {2} 之间的值。", grid.Columns[args.ColumnIndex].HeaderText, min, max), true);
             args.Cancel = true;
         };
         grid.CellValueChanged += (_, args) =>
@@ -625,7 +649,7 @@ internal sealed class MainForm : Form
             music, selected, effect.Checked);
         var speaker = selected == 0 ? null : layout[selected - 1];
         var panel = speaker?.Setup.Panel;
-        turnLabel.Text = panel == null ? "모니터 선택" : $"#{selected} 좌우 회전 °";
+        turnLabel.Text = panel == null ? L.T("모니터 선택", "Select a display", "画面を選択", "选择显示器") : L.F("#{0} 좌우 회전 °", "#{0} Yaw °", "#{0} 左右回転 °", "#{0} 水平旋转 °", selected);
         turnLabel.ForeColor = panel == null ? Muted : Foreground;
         turnSlider.Enabled = turnDegrees.Enabled = faceListener.Enabled = faceFront.Enabled = panel != null && !testing;
         turnSlider.Display((float)(panel?.Yaw ?? 0), speaker?.Original == true ? LayoutPlot.OriginalColor : Accent);
@@ -633,40 +657,40 @@ internal sealed class MainForm : Form
         try { turnDegrees.Value = panel?.Yaw ?? 0; }
         finally { updatingAngle = false; }
         editPanel.Visible = panel != null;
-        editPanel.Text = editingPanel ? "위치 조절" : "화면 설정";
+        editPanel.Text = editingPanel ? L.T("위치 조절", "Position", "位置調整", "调整位置") : L.T("화면 설정", "Display", "画面設定", "屏幕设置");
         panelEditor.Visible = editingPanel && panel != null;
         coordinates.Visible = !editingPanel || panel == null;
         resetPosition.Visible = coordinates.Visible;
-        selectedName.Text = speaker == null ? "음원 위치" : $"스피커 #{selected}";
+        selectedName.Text = speaker == null ? L.T("음원 위치", "Source", "音源位置", "声源位置") : L.F("스피커 #{0}", "Speaker #{0}", "スピーカー #{0}", "扬声器 #{0}", selected);
         selectedName.ForeColor = speaker == null ? LayoutPlot.MusicColor : speaker.Original ? LayoutPlot.OriginalColor : Accent;
         if (panel != null && editingPanel) panelEditor.Display(panel);
         positionHint.Text = panel != null && editingPanel ? PanelSummary(panel)
-            : speaker?.Original == true ? "Windows 직접 출력 · 위치만 저장 (m)"
-            : speaker?.Setup.Enabled == false ? "사용이 꺼진 장치 · 위치만 저장 (m)"
-            : speaker == null ? "음원 거리·좌표 (m)   ·   모니터 선택 → 화면 설정"
-            : effect.Checked ? "청취 위치 기준 (m)   ·   오른쪽, 앞, 위가 + 방향"
-            : "이동하면 위치 효과가 켜집니다. 단위는 m입니다.";
+            : speaker?.Original == true ? L.T("Windows 직접 출력 · 위치만 저장 (m)", "Windows output · Position only (m)", "Windows の直接出力 · 位置のみ保存 (m)", "Windows 直接输出 · 仅保存位置 (m)")
+            : speaker?.Setup.Enabled == false ? L.T("사용이 꺼진 장치 · 위치만 저장 (m)", "Disabled · Position only (m)", "無効なデバイス · 位置のみ保存 (m)", "设备已禁用 · 仅保存位置 (m)")
+            : speaker == null ? L.T("음원 거리·좌표 (m)   ·   모니터 선택 → 화면 설정", "Source position (m) · Select a monitor → Display", "音源位置 (m) · モニターを選択 → 画面設定", "声源位置 (m) · 选择显示器 → 屏幕设置")
+            : effect.Checked ? L.T("청취 위치 기준 (m)   ·   오른쪽, 앞, 위가 + 방향", "From listener (m) · Positive axes point right, forward, up", "聴取位置基準 (m) · 右、前、上が正方向", "以听者为中心 (m) · 右、前、上为正方向")
+            : L.T("이동하면 위치 효과가 켜집니다. 단위는 m입니다.", "Move to enable the position effect. Units in meters.", "移動すると位置効果が有効になります。単位は m です。", "移动即可启用位置效果。单位为米。");
         selectMusic.Visible = selected != 0;
         coordinates.Display(speaker?.Setup.Center ?? music.Center, selectedName.ForeColor);
         int count = layout.Count(item => item.Setup.Enabled && !item.Original);
-        string targets = SelectedInput == InputMode.DefaultMirror ? $"추가 출력 {count}개" : $"출력 {count}개";
-        summary.Text = $"{targets}    ·    폭 m  /  지연 ms  /  레벨 dBFS";
+        string targets = SelectedInput == InputMode.DefaultMirror ? L.F("추가 출력 {0}개", "Extra outputs: {0}", "追加出力 {0} 台", "附加输出 {0} 个", count) : L.F("출력 {0}개", "Outputs: {0}", "出力 {0} 台", "输出 {0} 个", count);
+        summary.Text = L.F("{0}    ·    폭 m  /  지연 ms  /  레벨 dBFS", "{0}   ·   Width m  /  Delay ms  /  Level dBFS", "{0}   ·   幅 m  /  遅延 ms  /  レベル dBFS", "{0}   ·   宽度 m  /  延迟 ms  /  电平 dBFS", targets);
         foreach (var item in layout)
         {
             var row = grid.Rows[item.Index - 1];
             row.Cells[1].Style.ForeColor = item.Original ? LayoutPlot.OriginalColor : item.Setup.Enabled ? Accent : Muted;
-            if (item.Original) row.Cells[9].Value = "원본";
-            else if (Equals(row.Cells[9].Value, "원본")) row.Cells[9].Value = "—";
+            if (item.Original) row.Cells[9].Value = L.T("원본", "Main", "既定", "原始");
+            else if (Equals(row.Cells[9].Value, L.T("원본", "Main", "既定", "原始"))) row.Cells[9].Value = "—";
         }
     }
 
     private string PanelSummary(DisplayPanel panel)
     {
         var info = physical[selected - 1];
-        string size = panel.AutoSize ? info is { Width: > 0, Height: > 0 } ? "EDID" : "추정" : "수동";
-        string rotation = panel.AutoRotation && info != null ? "Windows" : "수동";
-        string placement = panel.Spread == 0.8m && panel.Bottom == 0.08m ? "스피커 위치 추정" : "스피커 위치 수동";
-        return $"크기 {size}  ·  회전 {rotation}  ·  {placement}";
+        string size = panel.AutoSize ? info is { Width: > 0, Height: > 0 } ? "EDID" : L.T("추정", "Estimated", "推定", "估算") : L.T("수동", "Manual", "手動", "手动");
+        string rotation = panel.AutoRotation && info != null ? "Windows" : L.T("수동", "Manual", "手動", "手动");
+        string placement = panel.Spread == 0.8m && panel.Bottom == 0.08m ? L.T("스피커 위치 추정", "Estimated speakers", "スピーカー位置は推定", "估算扬声器位置") : L.T("스피커 위치 수동", "Manual speakers", "スピーカー位置は手動", "手动设置扬声器位置");
+        return L.F("크기 {0}  ·  회전 {1}  ·  {2}", "Size {0}  ·  Rotation {1}  ·  {2}", "サイズ {0}  ·  回転 {1}  ·  {2}", "尺寸 {0}  ·  旋转 {1}  ·  {2}", size, rotation, placement);
     }
 
     private void UpdateControls()
@@ -679,7 +703,7 @@ internal sealed class MainForm : Form
         capture.Visible = SelectedInput == InputMode.SystemAudio;
         file.Visible = browse.Visible = wav;
         defaultSource.Visible = mirror;
-        defaultSource.Text = windowsDefault?.Name ?? "Windows 기본 재생 장치를 찾을 수 없습니다.";
+        defaultSource.Text = windowsDefault?.Name ?? L.T("Windows 기본 재생 장치를 찾을 수 없습니다.", "No default Windows output found.", "Windows の既定の再生デバイスが見つかりません。", "找不到 Windows 默认播放设备。");
         mode.Enabled = capture.Enabled = browse.Enabled = latency.Enabled = raw.Enabled = !playing;
         outputMode.Enabled = !playing && !mirror;
         raw.Visible = mirror;
@@ -689,7 +713,7 @@ internal sealed class MainForm : Form
         expand.Enabled = !playing;
         grid.Columns[0].ReadOnly = playing;
         for (int column = 6; column <= 8; column++) grid.Columns[column].ReadOnly = testing;
-        refresh.Enabled = !playing;
+        refresh.Enabled = language.Enabled = !playing;
         coordinates.Enabled = panelEditor.Enabled = effect.Enabled = resetPosition.Enabled = !testing;
         var rows = ReadRows();
         int enabled = rows.Count(row => row.Setup.Enabled);
@@ -702,19 +726,19 @@ internal sealed class MainForm : Form
         stop.Enabled = playing;
         if (mirror)
         {
-            hint.Text = "기본 장치는 Windows가 직접 재생합니다. 체크한 추가 장치에 같은 소리와 위치 효과를 보냅니다.";
+            hint.Text = L.T("기본 장치는 Windows가 직접 재생합니다. 체크한 추가 장치에 같은 소리와 위치 효과를 보냅니다.", "Windows plays the original. Checked outputs receive a copy with optional positioning.", "既定のデバイスは Windows が直接再生します。選択した追加出力に音声と位置効果を送ります。", "Windows 直接播放原始声音。选中的其他设备将收到相同的声音和位置效果。");
         }
         else if (wav)
         {
-            hint.Text = "PCM·float WAV 파일을 선택하세요. 여러 채널이 들어 있으면 채널 위치대로 출력합니다.";
+            hint.Text = L.T("PCM·float WAV 파일을 선택하세요. 여러 채널이 들어 있으면 채널 위치대로 출력합니다.", "Choose a PCM or floating-point WAV. Multichannel audio follows its channel layout.", "PCM または浮動小数点 WAV を選択してください。マルチチャンネル音声は配置に応じて出力します。", "请选择 PCM 或浮点 WAV 文件。多声道音频按声道位置输出。");
         }
         else
         {
             var input = capture.SelectedItem as Endpoint;
             bool overlap = input != null && rows.Any(row => row.Device.Id == input.Id && row.Setup.Enabled);
-            hint.Text = input == null ? "모니터 출력과 별개의 Windows 재생 장치를 선택하세요."
-                : overlap ? "선택한 입력 장치가 출력 목록에도 있습니다. 해당 출력의 체크를 해제하세요."
-                : "게임이나 플레이어의 Windows 출력을 위 장치로 지정하면 이 앱이 소리를 받습니다.";
+            hint.Text = input == null ? L.T("모니터 출력과 별개의 Windows 재생 장치를 선택하세요.", "Select a Windows playback device separate from the monitor outputs.", "モニター出力とは別の再生デバイスを選択してください。", "请选择独立于显示器输出的 Windows 播放设备。")
+                : overlap ? L.T("선택한 입력 장치가 출력 목록에도 있습니다. 해당 출력의 체크를 해제하세요.", "The input is also an output. Uncheck that output.", "入力デバイスが出力にも選択されています。出力のチェックを外してください。", "输入设备也被选作输出，请取消勾选该输出。")
+                : L.T("게임이나 플레이어의 Windows 출력을 위 장치로 지정하면 이 앱이 소리를 받습니다.", "In Windows, set the game or player to use the device above.", "Windows でゲームやプレーヤーの出力を上のデバイスに指定してください。", "请在 Windows 中将游戏或播放器的输出设为上方设备。");
         }
     }
 
@@ -738,7 +762,7 @@ internal sealed class MainForm : Form
             UpdateRoom();
         }
         var input = mirror ? windowsDefault : live ? capture.SelectedItem as Endpoint : null;
-        if (live && input == null) throw new InvalidOperationException("소리를 받을 장치를 선택하세요.");
+        if (live && input == null) throw new InvalidOperationException(L.T("소리를 받을 장치를 선택하세요.", "Select an input device.", "入力デバイスを選択してください。", "请选择输入设备。"));
         audio = AudioSession.Start(input, isTest || live || string.IsNullOrWhiteSpace(file.Text) ? null : file.Text,
             speakers, (int)latency.Value, expand.Checked, simultaneous ? OutputMode.Simultaneous : OutputMode.Spatial,
             test, mirrorDefault: mirror, raw: endpointMix && raw.Checked, endpointMix: endpointMix,
@@ -759,7 +783,7 @@ internal sealed class MainForm : Form
                     return;
                 }
             }
-            bool error = message != "재생이 끝났습니다.";
+            bool error = message != L.PlaybackCompleted;
             if (ended) End(message, error);
             else ShowStatus(message, error);
         };
@@ -771,14 +795,14 @@ internal sealed class MainForm : Form
         {
             string activity = test switch
             {
-                PlaybackTest.Device => "장치 테스트 중",
-                PlaybackTest.Spatial => "공간 테스트 중",
-                PlaybackTest.Simultaneous => "동시 테스트 중",
-                _ => $"WAV 재생 중  ·  {(simultaneous ? "동시 출력" : "공간 분배")}"
+                PlaybackTest.Device => L.T("장치 테스트 중", "Testing device", "デバイスをテスト中", "正在测试设备"),
+                PlaybackTest.Spatial => L.T("공간 테스트 중", "Testing spatial audio", "空間テスト中", "正在测试空间音频"),
+                PlaybackTest.Simultaneous => L.T("동시 테스트 중", "Testing all outputs", "同時テスト中", "正在同时测试输出"),
+                _ => L.T("WAV 재생 중", "Playing WAV", "WAV 再生中", "正在播放 WAV") + "  ·  " + (simultaneous ? L.T("동시 출력", "Simultaneous", "同時出力", "同时输出") : L.T("공간 분배", "Spatial", "空間分配", "空间分配"))
             };
             string rawStatus = endpointMix && raw.Checked ? $" · RAW {audio.RawOutputCount}/{audio.OutputCount}" : "";
             ShowStatus(audio.Warnings.Count > 0 ? string.Join("  ", audio.Warnings)
-                : $"{activity}   ·   {audio.Format}   ·   출력 {audio.OutputCount}개{rawStatus}", audio.Warnings.Count > 0);
+                : L.F("{0}   ·   {1}   ·   출력 {2}개{3}", "{0}   ·   {1}   ·   Outputs: {2}{3}", "{0}   ·   {1}   ·   出力 {2} 台{3}", "{0}   ·   {1}   ·   输出 {2} 个{3}", activity, audio.Format, audio.OutputCount, rawStatus), audio.Warnings.Count > 0);
         }
         UpdateControls();
         meterTimer.Start();
@@ -823,7 +847,7 @@ internal sealed class MainForm : Form
         {
             if (row.Tag is not Endpoint endpoint) continue;
             float peak = audio?.Peak(endpoint.Id) ?? 0;
-            string label = !testing && IsOriginal(endpoint) ? "원본" : peak < 0.00001f ? "—" : $"{20 * MathF.Log10(peak):0}";
+            string label = !testing && IsOriginal(endpoint) ? L.T("원본", "Main", "既定", "原始") : peak < 0.00001f ? "—" : $"{20 * MathF.Log10(peak):0}";
             if (!Equals(row.Cells[9].Value, label)) row.Cells[9].Value = label;
         }
     }
@@ -834,11 +858,11 @@ internal sealed class MainForm : Form
         if (windowsDefault?.Id == activeMirrorInput) return false;
         if (windowsDefault == null)
         {
-            End("Windows 기본 재생 장치를 찾을 수 없어 정지했습니다.", true);
+            End(L.T("Windows 기본 재생 장치를 찾을 수 없어 정지했습니다.", "Stopped. No default Windows output found.", "既定の出力が見つからないため停止しました。", "找不到 Windows 默认输出，已停止。"), true);
         }
         else
         {
-            End("Windows 기본 소리 장치가 바뀌었습니다.");
+            End(L.T("Windows 기본 소리 장치가 바뀌었습니다.", "Windows default output changed.", "Windows の既定の出力が変わりました。", "Windows 默认输出已更改。"));
             Play();
         }
         return true;
@@ -847,15 +871,15 @@ internal sealed class MainForm : Form
     private void ShowLiveStatus(AudioSession session)
     {
         bool mirror = activeMirrorInput != null;
-        string output = mirror ? "기본 출력 복제" : outputMode.SelectedIndex == 1 ? "동시 출력" : "공간 분배";
+        string output = mirror ? L.T("기본 출력 복제", "Mirror default", "既定の出力を複製", "复制默认输出") : outputMode.SelectedIndex == 1 ? L.T("동시 출력", "Simultaneous", "同時出力", "同时输出") : L.T("공간 분배", "Spatial", "空間分配", "空间分配");
         string rawOutput = mirror && raw.Checked && session.OutputCount > 0
             ? $" · RAW {session.RawOutputCount}/{session.OutputCount}" : "";
         float gain = session.SourceGain;
-        string compensation = gain > 1 ? $" · 원본 보정 +{20 * MathF.Log10(gain):0.#} dB" : "";
-        string waiting = mirror ? "추가 출력 닫힘" : "모니터 출력 닫힘";
+        string compensation = gain > 1 ? L.F(" · 원본 보정 +{0:0.#} dB", " · Compensation +{0:0.#} dB", " · 原音補正 +{0:0.#} dB", " · 原始音量补偿 +{0:0.#} dB", 20 * MathF.Log10(gain)) : "";
+        string waiting = mirror ? L.T("추가 출력 닫힘", "Extra outputs closed", "追加出力を停止", "其他输出已关闭") : L.T("모니터 출력 닫힘", "Display outputs closed", "モニター出力を停止", "显示器输出已关闭");
         string message = session.OutputCount == 0
-            ? $"입력 대기 중 · {waiting} · {session.SelectedOutputCount}개 선택"
-            : $"시스템 오디오 재생 중 · {output} · {session.Format} · 출력 {session.OutputCount}개{compensation}{rawOutput}";
+            ? L.F("입력 대기 중 · {0} · {1}개 선택", "Waiting for input · {0} · Selected: {1}", "入力待ち · {0} · {1} 台選択", "等待输入 · {0} · 已选 {1} 个", waiting, session.SelectedOutputCount)
+            : L.F("시스템 오디오 재생 중 · {0} · {1} · 출력 {2}개{3}{4}", "Playing system audio · {0} · {1} · Outputs: {2}{3}{4}", "システム音声を再生中 · {0} · {1} · 出力 {2} 台{3}{4}", "正在播放系统音频 · {0} · {1} · 输出 {2} 个{3}{4}", output, session.Format, session.OutputCount, compensation, rawOutput);
         ShowStatus(session.Warnings.Count > 0 ? string.Join("  ", session.Warnings) : message,
             session.Warnings.Count > 0);
     }
@@ -877,6 +901,32 @@ internal sealed class MainForm : Form
     private void SaveProfile()
     {
         if (!grid.EndEdit()) return;
+        CaptureSettings();
+        profile.Save();
+        ShowStatus(audio == null ? L.T("배치를 저장했습니다.", "Layout saved.", "配置を保存しました。", "已保存布局。") : L.T("배치를 저장했습니다. 재생 중입니다.", "Layout saved. Playback continues.", "配置を保存しました。再生中です。", "已保存布局，继续播放。"));
+    }
+
+    private void SwitchLanguage()
+    {
+        try
+        {
+            if (audio != null || language.SelectedIndex < 0 || !grid.EndEdit()) return;
+            var code = L.Codes[language.SelectedIndex];
+            if (code == L.Code) return;
+            CaptureSettings();
+            L.Save(code);
+            Resume = new(profile, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds,
+                WindowState == FormWindowState.Maximized, selected > 0 ? devices[selected - 1].Id : null);
+            Close();
+        }
+        finally
+        {
+            if (Resume == null) language.SelectedIndex = Array.IndexOf(L.Codes, L.Code);
+        }
+    }
+
+    private void CaptureSettings()
+    {
         RememberLayout();
         profile.InputId = (capture.SelectedItem as Endpoint)?.Id;
         profile.Input = SelectedInput;
@@ -889,8 +939,6 @@ internal sealed class MainForm : Form
         profile.WavPath = file.Text;
         profile.Expand = expand.Checked;
         profile.Latency = (int)latency.Value;
-        profile.Save();
-        ShowStatus(audio == null ? "배치를 저장했습니다." : "배치를 저장했습니다. 재생 중입니다.");
     }
 
     private void Try(Action action)
@@ -1018,7 +1066,7 @@ internal sealed class Profile
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException)
         {
-            error = $"저장한 배치를 읽을 수 없습니다. {failure.Message}";
+            error = L.F("저장한 배치를 읽을 수 없습니다. {0}", "Cannot read the saved layout. {0}", "保存した配置を読み込めません。{0}", "无法读取已保存的布局。{0}", failure.Message);
             return new();
         }
     }
