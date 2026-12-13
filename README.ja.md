@@ -6,7 +6,7 @@
 
 HDMI・DisplayPort で接続したモニターやテレビの内蔵スピーカーで、音楽、ゲーム、映画の音を同時に再生できる WASAPI 対応の Windows x64 アプリです。再生しながら、3D 画面で音源やモニターの距離、高さ、向きを調整できます。
 
-**[Windows 用インストーラー](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe)** · [ポータブル ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip) · [ダウンロードページ（日本語）](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [リリース情報](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0)
+**[Windows 用インストーラー](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Setup-x64.exe)** · [ポータブル ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Portable-x64.zip) · [ダウンロードページ（日本語）](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [リリース情報](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.1)
 
 エージェント向け資料 · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [GitHub Releases API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
@@ -19,7 +19,7 @@ HDMI・DisplayPort で接続したモニターやテレビの内蔵スピーカ�
 - **インストール版**は、現在のユーザーの `%LOCALAPPDATA%\Programs\MonitorSurround` にインストールされ、上書きアップデート時は実行中のアプリを自動終了して設定を保持します。アプリ上部の **アップデート** ボタンから SHA-256 検証付きで更新できます。スタートメニューで **Monitor Surround** を検索してください。デスクトップのショートカットは、インストール時に作成するかどうかを選べます。
 - **ポータブル版**は、ZIP を展開して `MonitorSurround.exe` を起動してください。
 - .NET ランタイムを同梱しています。3D 表示には WebGL と [Microsoft Edge WebView2 ランタイム](https://developer.microsoft.com/microsoft-edge/webview2/)が必要です。3D 画面を開けない場合は、基本の配置画面が表示されます。
-- v1.2.0 のインストーラーとポータブル版にはコード署名がありません。ダウンロード先のフォルダーで次のコマンドを実行し、SHA-256 ハッシュを [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt) の公開値と照合できます。ハッシュが一致しても安全性は保証されません。
+- v1.2.1 のインストーラーとポータブル版にはコード署名がありません。ダウンロード先のフォルダーで次のコマンドを実行し、SHA-256 ハッシュを [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/SHA256SUMS.txt) の公開値と照合できます。ハッシュが一致しても安全性は保証されません。
 
 ```powershell
 Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256

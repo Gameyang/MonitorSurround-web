@@ -4,6 +4,18 @@
 
 [English user guide](README.md)
 
+## 1.2.1 · Windows x64
+
+- Eliminated startup echo in **Mirror default** by discarding queued silence/pre-roll frames (`LiveInputBuffer.DiscardPending`) when extra outputs open, so copied speakers join Windows' live stream immediately without starting 130–200 ms behind.
+- Reduced live loopback capture period from 40 ms to 20 ms, lowered the minimum **Buffer ms** from 30 ms to 10 ms, and gave **Mirror default** its own 15 ms default buffer preference (`MirrorLatency`).
+- Tightened `MultiSourceBus` per-app stream queueing from 15/80 ms to 10/40 ms and pruned descendant processes already covered by an ancestor's `INCLUDE_TARGET_PROCESS_TREE` loopback capture to avoid double-capture phase echo.
+
+The installer and portable app are unsigned. [Check your download](https://gameyang.github.io/MonitorSurround-web/?lang=en#smartscreen)
+
+### Verification
+
+Passed 30 regression tests covering mirror pre-roll discard and ancestor/descendant pruning alongside `-warnaserror` Release publish and NSIS packaging.
+
 ## 1.2.0 · Windows x64
 
 - Added **Track apps by display** under **System audio** (Windows 10 build 20348 and Windows 11+) using WASAPI process loopback to separate active applications and orient each soundstage toward the display hosting its window.

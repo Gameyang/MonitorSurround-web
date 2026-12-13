@@ -20,29 +20,29 @@
     "fallbackView": "basic layout"
   },
   "release": {
-    "version": "1.2.0",
-    "tag": "v1.2.0",
-    "commit": "bd1b3faa8a022b14bd114bfed87d17b8db3f05db",
-    "url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0",
-    "metadata": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/tags/v1.2.0",
+    "version": "1.2.1",
+    "tag": "v1.2.1",
+    "commit": "fd53a02087d3417a80da7392ff36b7d74a4b7edf",
+    "url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.1",
+    "metadata": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/tags/v1.2.1",
     "latest": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest",
     "codeSigned": false,
-    "checksumFile": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt",
+    "checksumFile": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/SHA256SUMS.txt",
     "assets": [
       {
         "kind": "installer",
         "name": "MonitorSurround-Setup-x64.exe",
-        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe",
-        "bytes": 46936138,
-        "sha256": "213a666b6e05766956eb7eb39e57c4265a2812c355a709789dcb667a569ffd03",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Setup-x64.exe",
+        "bytes": 46938261,
+        "sha256": "637cf239b0588aeb1e839e1d45db4f26e6ed13ec7e2f132164fa5804b7af55d3",
         "scope": "current user"
       },
       {
         "kind": "portable",
         "name": "MonitorSurround-Portable-x64.zip",
-        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip",
-        "bytes": 47546151,
-        "sha256": "ec7d25d2de406b99b75889485f333b1082d0bc49c3daa4fb9fc7640a0655432f",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Portable-x64.zip",
+        "bytes": 47547039,
+        "sha256": "1dc93ad3e9446870093fb64a3d3a3dac45ce82c4fc8634872e92840c54627f4c",
         "entryPoint": "MonitorSurround.exe"
       }
     ]

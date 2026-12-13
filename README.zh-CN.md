@@ -6,7 +6,7 @@
 
 Monitor Surround 是一款基于 WASAPI 的 Windows x64 应用，可让通过 HDMI 或 DisplayPort 连接的显示器和电视用内置扬声器同时播放音乐、游戏和电影的声音。播放期间可以在 3D 视图中调整声源与显示器的距离、高度和角度。
 
-**[Windows 安装程序](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe)** · [便携版 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip) · [中文下载页](https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN) · [v1.2.0 发布说明](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0)
+**[Windows 安装程序](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Setup-x64.exe)** · [便携版 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/MonitorSurround-Portable-x64.zip) · [中文下载页](https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN) · [v1.2.1 发布说明](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.1)
 
 **自动化代理入口** · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [GitHub Releases API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
@@ -19,7 +19,7 @@ Monitor Surround 是一款基于 WASAPI 的 Windows x64 应用，可让通过 HD
 - **安装版**安装到当前用户的 `%LOCALAPPDATA%\Programs\MonitorSurround` 目录，覆盖升级时会自动关闭正在运行的应用并保留设置；也可在应用顶部点击 **检查更新** 通过 SHA-256 校验自动更新。在 Windows 开始菜单搜索 **Monitor Surround**。安装时可选择创建桌面快捷方式。
 - **便携版**解压 ZIP 后运行 `MonitorSurround.exe`。
 - 应用自带 .NET 运行时。3D 视图使用 WebGL 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。如果无法打开 3D 视图，应用会显示基本布局视图。
-- v1.2.0 未进行代码签名。可在下载目录打开 PowerShell，运行与下载文件对应的命令，再将结果与 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt) 中的 SHA-256 值比较。哈希一致也不能保证文件安全。
+- v1.2.1 未进行代码签名。可在下载目录打开 PowerShell，运行与下载文件对应的命令，再将结果与 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.1/SHA256SUMS.txt) 中的 SHA-256 值比较。哈希一致也不能保证文件安全。
 
 ```powershell
 Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256

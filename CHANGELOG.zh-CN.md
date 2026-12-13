@@ -4,6 +4,18 @@
 
 [简体中文使用指南](README.zh-CN.md)
 
+## 1.2.1 · Windows x64
+
+- 修复 **复制默认输出** 启动时推送积压预缓冲导致落后原声 130–200 ms 并产生明显回声的问题：开启附加输出时丢弃过期队列（`LiveInputBuffer.DiscardPending`），直接与实时音频同步。
+- 将环回采集周期从 40 ms 缩短至 20 ms，将 **缓冲 ms** 最小值从 30 ms 降至 10 ms，并为 **复制默认输出** 单独提供默认 15 ms 的缓冲设置（`MirrorLatency`）。
+- 将 `MultiSourceBus` 多声源队列从 15/80 ms 缩短至 10/40 ms，并过滤已被祖先进程树覆盖的子进程音频会话，防止重复采集导致相位回声。
+
+**代码签名说明** · 安装程序和便携版均未进行代码签名。参见 [下载文件验证方法](https://gameyang.github.io/MonitorSurround-web/?lang=zh-CN#smartscreen)。
+
+### 验证范围
+
+通过了包含复制预缓冲丢弃与祖先-子进程去重在内的 30 项回归测试，以及 `-warnaserror` Release 发布与 NSIS 打包验证。
+
 ## 1.2.0 · Windows x64
 
 - 在 **系统音频** 模式下新增 **按屏幕追踪应用声源**（Windows 10 版本 20348 及 Windows 11+），通过 WASAPI 进程回环将各个活跃应用的音频分离，并自动朝向其窗口所在显示器定位声场。

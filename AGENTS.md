@@ -8,7 +8,7 @@ Windows x64 desktop application for simultaneous audio output to HDMI and Displa
 - Use `documentation[locale].controls` for exact UI labels. For example, `documentation.ko.controls["Mirror default"]` returns `기본 출력 복제`.
 - [Plain-text index](https://gameyang.github.io/MonitorSurround-web/llms.txt) links to the Markdown files without GitHub’s web UI.
 - [Latest GitHub release](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest) is the live source for published downloads. Match its tag to `release.tag` in the JSON before using the recorded hashes. Files in a local `artifacts/` directory can be from a different build.
-- The installer and portable ZIP for v1.2.0 are unsigned. A file hash checks byte equality. It does not authenticate a publisher.
+- The installer and portable ZIP for v1.2.1 are unsigned. A file hash checks byte equality. It does not authenticate a publisher.
 
 | Language | Setup, controls, troubleshooting | Release history |
 | --- | --- | --- |
