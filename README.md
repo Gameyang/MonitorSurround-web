@@ -4,7 +4,7 @@
 
 Play audio on multiple HDMI and DisplayPort monitors and TVs at the same time. Monitor Surround is a **Windows x64** desktop app that uses WASAPI to send audio to separate playback devices. Move the source or rotate a screen in 3D while you listen.
 
-**[Windows installer](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [Portable ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [Download site](https://gameyang.github.io/MonitorSurround-web/?lang=en) · [Release v1.1.0](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0) · [SHA-256](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt)
+**[Windows installer](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe)** · [Portable ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip) · [Download site](https://gameyang.github.io/MonitorSurround-web/?lang=en) · [Release v1.2.0](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0) · [SHA-256](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt)
 
 **For agents** · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [Latest release API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
@@ -16,17 +16,17 @@ Play audio on multiple HDMI and DisplayPort monitors and TVs at the same time. M
 | Adjust every speaker for a game, movie or music player | **System audio** | Route the player to a separate Windows playback device. Capture that device and exclude it from the app’s outputs to prevent feedback. |
 | Play a local file with a known channel layout | **WAV file** | Open a PCM or floating-point WAV. The app uses the channel mask to position 5.1 and 7.1 channels when supplied. |
 
-**System audio** and **WAV file** offer **Simultaneous** for a stereo mix on each output or **Spatial** to distribute channels by speaker position. System audio receives the channel format of the selected Windows shared-mode device. The app does not create a virtual device, decode Dolby Atmos bitstreams or automatically measure acoustic latency.
+**System audio** and **WAV file** offer **Simultaneous** for a stereo mix on each output or **Spatial** to distribute channels by speaker position. Under **System audio**, turn on **Track apps by display** (Windows 10 build 20348 or Windows 11+) to separate active apps and orient each source toward the monitor showing its window. System audio receives the channel format of the selected Windows shared-mode device. The app does not create a virtual device, decode Dolby Atmos bitstreams or automatically measure acoustic latency.
 
 <img src="docs/room-en.png" width="620" alt="A 3D listening position facing two landscape monitors and one portrait monitor">
 
 ## Install and verify
 
-- **Installer** installs for the current user in `%LOCALAPPDATA%\Programs\MonitorSurround`. Search Start for **Monitor Surround**. A desktop shortcut is optional.
+- **Installer** installs or updates in place for the current user in `%LOCALAPPDATA%\Programs\MonitorSurround`, closing any running copy and preserving `%LOCALAPPDATA%\MonitorSurround` settings. Search Start for **Monitor Surround** or click **Update** in the app header. A desktop shortcut is optional.
 - **Portable** users can extract the ZIP and open `MonitorSurround.exe`.
 - Both editions include the .NET runtime. The 3D view needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and WebGL. A basic layout is available if the 3D renderer cannot start.
 
-**Both downloads are unsigned.** If SmartScreen warns you about an unknown publisher, cancel and check the file’s origin. In the download folder, run the PowerShell command for your file and compare the result with [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt). Matching hashes confirm identical files and cannot establish safety. [Download verification guide](https://gameyang.github.io/MonitorSurround-web/?lang=en#smartscreen)
+**Both downloads are unsigned.** If SmartScreen warns you about an unknown publisher, cancel and check the file’s origin. In the download folder, run the PowerShell command for your file and compare the result with [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt). Matching hashes confirm identical files and cannot establish safety. [Download verification guide](https://gameyang.github.io/MonitorSurround-web/?lang=en#smartscreen)
 
 ```powershell
 Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256

@@ -6,7 +6,7 @@
 
 HDMI・DisplayPort で接続したモニターやテレビの内蔵スピーカーで、音楽、ゲーム、映画の音を同時に再生できる WASAPI 対応の Windows x64 アプリです。再生しながら、3D 画面で音源やモニターの距離、高さ、向きを調整できます。
 
-**[Windows 用インストーラー](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [ポータブル ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [ダウンロードページ（日本語）](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [リリース情報](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0)
+**[Windows 用インストーラー](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe)** · [ポータブル ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip) · [ダウンロードページ（日本語）](https://gameyang.github.io/MonitorSurround-web/?lang=ja) · [リリース情報](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0)
 
 エージェント向け資料 · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [GitHub Releases API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
@@ -16,10 +16,10 @@ HDMI・DisplayPort で接続したモニターやテレビの内蔵スピーカ�
 
 ## インストールと起動
 
-- **インストール版**は、現在のユーザーの `%LOCALAPPDATA%\Programs\MonitorSurround` にインストールされます。スタートメニューで **Monitor Surround** を検索してください。デスクトップのショートカットは、インストール時に作成するかどうかを選べます。
+- **インストール版**は、現在のユーザーの `%LOCALAPPDATA%\Programs\MonitorSurround` にインストールされ、上書きアップデート時は実行中のアプリを自動終了して設定を保持します。アプリ上部の **アップデート** ボタンから SHA-256 検証付きで更新できます。スタートメニューで **Monitor Surround** を検索してください。デスクトップのショートカットは、インストール時に作成するかどうかを選べます。
 - **ポータブル版**は、ZIP を展開して `MonitorSurround.exe` を起動してください。
 - .NET ランタイムを同梱しています。3D 表示には WebGL と [Microsoft Edge WebView2 ランタイム](https://developer.microsoft.com/microsoft-edge/webview2/)が必要です。3D 画面を開けない場合は、基本の配置画面が表示されます。
-- v1.1.0 のインストーラーとポータブル版にはコード署名がありません。ダウンロード先のフォルダーで次のコマンドを実行し、SHA-256 ハッシュを [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt) の公開値と照合できます。ハッシュが一致しても安全性は保証されません。
+- v1.2.0 のインストーラーとポータブル版にはコード署名がありません。ダウンロード先のフォルダーで次のコマンドを実行し、SHA-256 ハッシュを [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt) の公開値と照合できます。ハッシュが一致しても安全性は保証されません。
 
 ```powershell
 Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256
@@ -56,7 +56,7 @@ Windows に「不明な発行元」と表示されることがあります。Sma
 | **システム音声** | Windows の音量ミキサーでプレーヤーやゲームの出力先を別の再生デバイスに設定し、アプリの **入力デバイス** にも同じデバイスを指定します。音のループを防ぐため、このデバイスは出力先の選択から外してください。 |
 | **WAV ファイル** | PCM または浮動小数点形式の WAV ファイルを開きます。チャンネルマスクを持つ 5.1・7.1 チャンネルの入力は、各チャンネルの方向を反映します。 |
 
-**システム音声** または **WAV ファイル** を使う場合、**同時出力** では各デバイスにステレオ音声を送り、**空間分配** ではスピーカーの配置に合わせて入力チャンネルを振り分けます。システム音声のチャンネル数は、入力デバイスの Windows 共有モードの形式に従います。Dolby Atmos のビットストリームのデコードには対応していません。
+**システム音声** または **WAV ファイル** を使う場合、**同時出力** では各デバイスにステレオ音声を送り、**空間分配** ではスピーカーの配置に合わせて入力チャンネルを振り分けます。システム音声で **アプリ別の画面位置追従**（Windows 10 ビルド 20348 または Windows 11 以降）を有効にすると、アプリごとに音声を分離し、各ウィンドウがあるモニターの方向に複数の仮想音源を配置します。システム音声のチャンネル数は、入力デバイスの Windows 共有モードの形式に従います。Dolby Atmos のビットストリームのデコードには対応していません。
 
 ### 再生中に 3D 配置を変更する
 

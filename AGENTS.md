@@ -8,7 +8,7 @@ Windows x64 desktop application for simultaneous audio output to HDMI and Displa
 - Use `documentation[locale].controls` for exact UI labels. For example, `documentation.ko.controls["Mirror default"]` returns `기본 출력 복제`.
 - [Plain-text index](https://gameyang.github.io/MonitorSurround-web/llms.txt) links to the Markdown files without GitHub’s web UI.
 - [Latest GitHub release](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest) is the live source for published downloads. Match its tag to `release.tag` in the JSON before using the recorded hashes. Files in a local `artifacts/` directory can be from a different build.
-- The installer and portable ZIP for v1.1.0 are unsigned. A file hash checks byte equality. It does not authenticate a publisher.
+- The installer and portable ZIP for v1.2.0 are unsigned. A file hash checks byte equality. It does not authenticate a publisher.
 
 | Language | Setup, controls, troubleshooting | Release history |
 | --- | --- | --- |
@@ -28,9 +28,9 @@ Windows x64 desktop application for simultaneous audio output to HDMI and Displa
 
 | Task | Start here |
 | --- | --- |
-| Startup, controls and profiles | [Program.cs](Program.cs), [MainForm.cs](MainForm.cs), [localization/L.cs](localization/L.cs) |
-| WASAPI input, mixing and output | [AudioSession.cs](AudioSession.cs), [DeviceMixOutput.cs](DeviceMixOutput.cs), [LiveInputBuffer.cs](LiveInputBuffer.cs), [SpeakerBuffer.cs](SpeakerBuffer.cs) |
-| Channel positions and physical displays | [SpatialAudio.cs](SpatialAudio.cs), [DisplayDiscovery.cs](DisplayDiscovery.cs), [DisplayEditor.cs](DisplayEditor.cs), [PositionEditor.cs](PositionEditor.cs) |
+| Startup, controls, updates and profiles | [Program.cs](Program.cs), [MainForm.cs](MainForm.cs), [AppUpdater.cs](AppUpdater.cs), [localization/L.cs](localization/L.cs) |
+| WASAPI input, mixing and output | [AudioSession.cs](AudioSession.cs), [MultiSourceBus.cs](MultiSourceBus.cs), [ProcessLoopbackCapture.cs](ProcessLoopbackCapture.cs), [DeviceMixOutput.cs](DeviceMixOutput.cs), [LiveInputBuffer.cs](LiveInputBuffer.cs), [SpeakerBuffer.cs](SpeakerBuffer.cs) |
+| Channel positions and physical displays | [SpatialAudio.cs](SpatialAudio.cs), [DisplayDiscovery.cs](DisplayDiscovery.cs), [AppDisplayTracker.cs](AppDisplayTracker.cs), [DisplayEditor.cs](DisplayEditor.cs), [PositionEditor.cs](PositionEditor.cs) |
 | Embedded Three.js and fallback view | [RoomRenderer.cs](RoomRenderer.cs), [room/room.js](room/room.js), [LayoutPlot.cs](LayoutPlot.cs) |
 | Packaging and binary version | [MonitorSurround.csproj](MonitorSurround.csproj), [release.ps1](packaging/release.ps1), [NSIS script](packaging/MonitorSurround.nsi) |
 | GitHub Pages and manual links | [docs/index.html](docs/index.html), [docs/languages.js](docs/languages.js), [docs/llms.txt](docs/llms.txt) |

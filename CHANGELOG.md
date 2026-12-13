@@ -4,6 +4,18 @@
 
 [English user guide](README.md)
 
+## 1.2.0 · Windows x64
+
+- Added **Track apps by display** under **System audio** (Windows 10 build 20348 and Windows 11+) using WASAPI process loopback to separate active applications and orient each soundstage toward the display hosting its window.
+- Upgraded both the Three.js 3D room and the 2D fallback layout to display, select, drag and reset multiple concurrent virtual sources, with soft peak limiting across summed outputs.
+- Added an in-app **Update** check against GitHub Releases with SHA-256 verification and upgraded the NSIS installer for seamless in-place updates (detecting existing installs, closing running instances automatically, and preserving `layout.json` and `language.txt`).
+
+The installer and portable app are unsigned. [Check your download](https://gameyang.github.io/MonitorSurround-web/?lang=en#smartscreen)
+
+### Verification
+
+Passed 28 regression tests covering screen-oriented spatial routing, multi-source separation, soft limiting, process-tree/display resolution, process loopback initialization, and release checksum parsing, plus `-warnaserror` Release publish and strict NSIS packaging.
+
 ## 1.1.0 · Windows x64
 
 - The Windows app, 3D view, installer, uninstaller and [download site](https://gameyang.github.io/MonitorSurround-web/?lang=en) support Korean, English, Japanese and Simplified Chinese.

@@ -20,29 +20,29 @@
     "fallbackView": "basic layout"
   },
   "release": {
-    "version": "1.1.0",
-    "tag": "v1.1.0",
-    "commit": "3e6bc15104e2b086658f40668f70340c7ec83497",
-    "url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0",
-    "metadata": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/tags/v1.1.0",
+    "version": "1.2.0",
+    "tag": "v1.2.0",
+    "commit": "bd1b3faa8a022b14bd114bfed87d17b8db3f05db",
+    "url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0",
+    "metadata": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/tags/v1.2.0",
     "latest": "https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest",
     "codeSigned": false,
-    "checksumFile": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt",
+    "checksumFile": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt",
     "assets": [
       {
         "kind": "installer",
         "name": "MonitorSurround-Setup-x64.exe",
-        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe",
-        "bytes": 46896483,
-        "sha256": "3a5a5ad6fb27f88f5e7795a5bc2131c44cb1ca7301947663b318dc4b55b5026b",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe",
+        "bytes": 46936138,
+        "sha256": "213a666b6e05766956eb7eb39e57c4265a2812c355a709789dcb667a569ffd03",
         "scope": "current user"
       },
       {
         "kind": "portable",
         "name": "MonitorSurround-Portable-x64.zip",
-        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip",
-        "bytes": 47511750,
-        "sha256": "c4367918dc338f949384a16cc77b67aafedfe4f1efe191f47b5e31e4c2642688",
+        "url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip",
+        "bytes": 47546151,
+        "sha256": "ec7d25d2de406b99b75889485f333b1082d0bc49c3daa4fb9fc7640a0655432f",
         "entryPoint": "MonitorSurround.exe"
       }
     ]
@@ -86,9 +86,11 @@
   "features": [
     "Concurrent playback on independent audio endpoints",
     "3D sound source and display positioning during playback",
+    "Multi-source per-app audio separation and display-anchored 3D placement",
     "Screen size, portrait/landscape rotation, yaw and speaker spacing",
     "Per-output gain and delay",
-    "Channel-mask-aware 5.1 and 7.1 PCM routing"
+    "Channel-mask-aware 5.1 and 7.1 PCM routing",
+    "SHA-256 verified in-app update check and in-place installer upgrades"
   ],
   "limitations": [
     "Does not create a virtual playback device",

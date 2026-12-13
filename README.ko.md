@@ -6,7 +6,7 @@
 
 HDMI·DisplayPort 모니터와 TV의 내장 스피커로 음악, 게임, 영화 소리를 함께 재생하는 WASAPI 기반 Windows x64 앱입니다. 재생을 멈추지 않고 3D 화면에서 음원과 모니터의 거리, 높이, 각도를 조정할 수 있습니다.
 
-**[Windows 설치 파일](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Setup-x64.exe)** · [포터블 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/MonitorSurround-Portable-x64.zip) · [다운로드 페이지](https://gameyang.github.io/MonitorSurround-web/?lang=ko) · [릴리스 정보](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.1.0)
+**[Windows 설치 파일](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe)** · [포터블 ZIP](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Portable-x64.zip) · [다운로드 페이지](https://gameyang.github.io/MonitorSurround-web/?lang=ko) · [릴리스 정보](https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0)
 
 **에이전트용 문서** · [AGENTS.md](AGENTS.md) · [JSON](docs/monitor-surround.json) · [llms.txt](https://gameyang.github.io/MonitorSurround-web/llms.txt) · [GitHub Releases API](https://api.github.com/repos/Gameyang/MonitorSurround-web/releases/latest)
 
@@ -16,10 +16,10 @@ HDMI·DisplayPort 모니터와 TV의 내장 스피커로 음악, 게임, 영화 
 
 ## 설치와 실행
 
-- **설치형**은 현재 사용자의 `%LOCALAPPDATA%\Programs\MonitorSurround` 폴더에 설치됩니다. Windows 시작 메뉴에서 **Monitor Surround**를 검색하세요. 바탕 화면 바로 가기는 설치할 때 선택할 수 있습니다.
+- **설치형**은 현재 사용자의 `%LOCALAPPDATA%\Programs\MonitorSurround` 폴더에 설치되며, 기존 설치를 덮어써 업데이트할 때 실행 중인 앱을 자동으로 종료하고 설정을 유지합니다. 앱 상단 **업데이트** 버튼으로 새 버전을 확인하고 SHA-256 검증 후 바로 업데이트할 수 있습니다. Windows 시작 메뉴에서 **Monitor Surround**를 검색하세요. 바탕 화면 바로 가기는 설치할 때 선택할 수 있습니다.
 - **포터블**은 ZIP을 풀고 `MonitorSurround.exe`를 실행하세요.
 - .NET 런타임을 포함합니다. 3D 보기는 WebGL과 [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)을 사용합니다. 3D 화면을 열 수 없을 때는 기본 배치 보기가 표시됩니다.
-- v1.1.0은 코드 서명이 없습니다. PowerShell에서 다운로드한 파일에 해당하는 명령을 실행하고 결과를 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.1.0/SHA256SUMS.txt)와 대조하세요. 해시가 같아도 안전성이 보장되지는 않습니다.
+- v1.2.0은 코드 서명이 없습니다. PowerShell에서 다운로드한 파일에 해당하는 명령을 실행하고 결과를 [SHA256SUMS.txt](https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt)와 대조하세요. 해시가 같아도 안전성이 보장되지는 않습니다.
 
 ```powershell
 Get-FileHash .\MonitorSurround-Setup-x64.exe -Algorithm SHA256
@@ -56,7 +56,7 @@ Windows가 원본 소리를 재생하고 앱이 다른 장치에 복제합니다
 | 시스템 오디오 | Windows 볼륨 믹서에서 플레이어나 게임을 별도 재생 장치로 보내고 앱의 **소리를 받을 장치**에도 같은 장치를 지정합니다. 피드백 방지를 위해 이 장치는 출력 목록에서 제외하세요. |
 | WAV 파일 | PCM 또는 부동소수점 WAV를 엽니다. 채널 마스크가 있는 5.1·7.1 입력은 각 채널의 방향을 반영합니다. |
 
-시스템 오디오와 WAV 파일에서는 **동시 출력**으로 각 장치에 스테레오를 보내거나 **공간 분배**로 스피커의 배치에 따라 입력 채널을 나눌 수 있습니다. 시스템 오디오의 채널 수는 입력 장치의 Windows 공유 모드 형식을 따릅니다. Dolby Atmos 비트스트림 디코딩은 지원하지 않습니다.
+시스템 오디오와 WAV 파일에서는 **동시 출력**으로 각 장치에 스테레오를 보내거나 **공간 분배**로 스피커의 배치에 따라 입력 채널을 나눌 수 있습니다. 시스템 오디오에서 **앱별 화면 위치 추적**(Windows 10 빌드 20348 또는 Windows 11 이상)을 켜면 활성 앱 소리를 프로세스별로 분리해 각 창이 있는 모니터 방향에 복수 가상 음원으로 배치합니다. 시스템 오디오의 채널 수는 입력 장치의 Windows 공유 모드 형식을 따릅니다. Dolby Atmos 비트스트림 디코딩은 지원하지 않습니다.
 
 ### 재생 중 3D 배치 변경
 
