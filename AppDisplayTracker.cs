@@ -41,6 +41,30 @@ internal static class AppDisplayResolver
         return pids;
     }
 
+    public static Dictionary<uint, uint> MapCoveredDescendants(
+        IReadOnlyCollection<uint> rootPids,
+        IReadOnlyDictionary<uint, (uint ParentPid, string Name)> processTable)
+    {
+        var covered = new Dictionary<uint, uint>();
+        foreach (uint pid in rootPids)
+        {
+            uint cursor = pid;
+            uint? topAncestor = null;
+            var visited = new HashSet<uint> { pid };
+            for (int depth = 0; depth < 32; depth++)
+            {
+                if (!processTable.TryGetValue(cursor, out var info) || info.ParentPid == 0 || !visited.Add(info.ParentPid))
+                    break;
+                cursor = info.ParentPid;
+                if (rootPids.Contains(cursor))
+                    topAncestor = cursor;
+            }
+            if (topAncestor is uint ancestor)
+                covered[pid] = ancestor;
+        }
+        return covered;
+    }
+
     public static string? PickBestDisplay(IReadOnlyList<WindowCandidate> candidates)
     {
         string? bestDisplay = null;
@@ -180,6 +204,29 @@ internal sealed class AppDisplayTracker : IDisposable
         }
 
         if (trackedPids.Count == 0) return [];
+
+        var covered = AppDisplayResolver.MapCoveredDescendants(trackedPids, processTable);
+        if (covered.Count > 0)
+        {
+            foreach (var (childRoot, ancestorRoot) in covered)
+            {
+                if (sessionStats.TryGetValue(childRoot, out var childStats) &&
+                    sessionStats.TryGetValue(ancestorRoot, out var ancestorStats))
+                {
+                    sessionStats[ancestorRoot] = (
+                        Math.Max(ancestorStats.Peak, childStats.Peak),
+                        ancestorStats.AnyUnmuted || childStats.AnyUnmuted,
+                        ancestorStats.IsActive || childStats.IsActive);
+                }
+                if (lastActiveTicks.TryGetValue(childRoot, out long childTicks))
+                {
+                    if (!lastActiveTicks.TryGetValue(ancestorRoot, out long ancTicks) || childTicks > ancTicks)
+                        lastActiveTicks[ancestorRoot] = childTicks;
+                }
+                trackedPids.Remove(childRoot);
+            }
+        }
+
         trackedPids.Sort();
 
         var pidToRoot = new Dictionary<uint, uint>();
@@ -187,6 +234,11 @@ internal sealed class AppDisplayTracker : IDisposable
         {
             foreach (uint treePid in AppDisplayResolver.CollectTreePids(rootPid, processTable))
                 pidToRoot.TryAdd(treePid, rootPid);
+        }
+        foreach (var (childRoot, ancestorRoot) in covered)
+        {
+            foreach (uint treePid in AppDisplayResolver.CollectTreePids(childRoot, processTable))
+                pidToRoot.TryAdd(treePid, ancestorRoot);
         }
 
         var candidatesByRoot = trackedPids.ToDictionary(pid => pid, _ => new List<WindowCandidate>());

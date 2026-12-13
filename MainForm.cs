@@ -29,7 +29,7 @@ internal sealed class MainForm : Form
     private readonly CheckBox appTracking = new() { Text = L.T("앱별 화면 위치 추적", "Track apps by display", "アプリ別の画面位置追従", "按屏幕追踪应用声源"), AutoSize = true, Margin = new(0, 9, 12, 0) };
     private readonly CheckBox raw = new() { Text = L.T("RAW · 효과 우회", "RAW · Bypass effects", "RAW · 効果を無効化", "RAW · 绕过音效"), AutoSize = true, Margin = new(0, 9, 12, 0) };
     private readonly CheckBox compensateSource = new() { Text = L.T("원본 볼륨 보정", "Match source level", "原音の音量補正", "补偿原始音量"), AutoSize = true, Margin = new(0, 9, 12, 0) };
-    private readonly NumericUpDown latency = new() { Minimum = 30, Maximum = 200, Value = 65, Width = 60, BackColor = Surface, ForeColor = Foreground, Margin = new(0, 6, 0, 0), AccessibleName = L.T("버퍼 밀리초", "Buffer in milliseconds", "バッファー（ミリ秒）", "缓冲（毫秒）") };
+    private readonly NumericUpDown latency = new() { Minimum = 10, Maximum = 200, Value = 65, Width = 60, BackColor = Surface, ForeColor = Foreground, Margin = new(0, 6, 0, 0), AccessibleName = L.T("버퍼 밀리초", "Buffer in milliseconds", "バッファー（ミリ秒）", "缓冲（毫秒）") };
     private readonly TextBox file = new() { ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Surface, ForeColor = Foreground, Dock = DockStyle.Fill, AccessibleName = L.T("WAV 파일", "WAV file", "WAV ファイル", "WAV 文件") };
     private readonly Button browse = Button(L.T("파일 열기", "Open file", "開く", "打开文件"));
     private readonly Button refresh = Button(L.T("다시 검색", "Rescan", "再検索", "重新扫描"));
@@ -92,6 +92,8 @@ internal sealed class MainForm : Form
     private bool pollingApps;
     private string? activeMirrorInput;
     private long lastDefaultCheck;
+    private int mirrorLatency;
+    private int systemLatency;
     private bool selectedSimultaneous;
     private bool refreshing;
     private bool checkingUpdate;
@@ -149,7 +151,9 @@ internal sealed class MainForm : Form
         appTracking.Checked = profile.AppDisplayTracking && ProcessLoopbackCapture.IsSupported;
         raw.Checked = profile.Raw;
         compensateSource.Checked = profile.CompensateSource;
-        latency.Value = Math.Clamp(profile.Latency, 30, 200);
+        systemLatency = Math.Clamp(profile.Latency, 10, 200);
+        mirrorLatency = Math.Clamp(profile.MirrorLatency ?? 15, 10, 200);
+        latency.Value = SelectedInput == InputMode.DefaultMirror ? mirrorLatency : systemLatency;
 
         appTracking.CheckedChanged += (_, _) =>
         {
@@ -163,9 +167,21 @@ internal sealed class MainForm : Form
         {
             if (SelectedInput == InputMode.DefaultMirror) windowsDefault = Endpoint.GetDefault();
             outputMode.SelectedIndex = SelectedInput == InputMode.DefaultMirror || selectedSimultaneous ? 1 : 0;
+            refreshing = true;
+            try
+            {
+                latency.Value = SelectedInput == InputMode.DefaultMirror ? mirrorLatency : systemLatency;
+            }
+            finally { refreshing = false; }
             UpdateControls();
             UpdateRoom();
         });
+        latency.ValueChanged += (_, _) =>
+        {
+            if (refreshing) return;
+            if (SelectedInput == InputMode.DefaultMirror) mirrorLatency = (int)latency.Value;
+            else systemLatency = (int)latency.Value;
+        };
         outputMode.SelectedIndexChanged += (_, _) =>
         {
             if (SelectedInput != InputMode.DefaultMirror) selectedSimultaneous = outputMode.SelectedIndex == 1;
@@ -1255,7 +1271,8 @@ internal sealed class MainForm : Form
         profile.WavPath = file.Text;
         profile.Expand = expand.Checked;
         profile.AppDisplayTracking = appTracking.Checked;
-        profile.Latency = (int)latency.Value;
+        profile.Latency = systemLatency;
+        profile.MirrorLatency = mirrorLatency;
     }
 
     private void Try(Action action)
@@ -1371,6 +1388,7 @@ internal sealed class Profile
     public bool Expand { get; set; } = true;
     public bool AppDisplayTracking { get; set; }
     public int Latency { get; set; } = 65;
+    public int? MirrorLatency { get; set; }
 
     public static Profile Load(out string? error)
     {

@@ -92,7 +92,7 @@ internal sealed class AudioSession : IDisposable
         }
     }
 
-    private sealed class LoopbackCapture(MMDevice device) : WasapiCapture(device, true, 40)
+    private sealed class LoopbackCapture(MMDevice device) : WasapiCapture(device, true, 20)
     {
         protected override AudioClientStreamFlags GetAudioClientStreamFlags() => AudioClientStreamFlags.Loopback;
     }
@@ -106,7 +106,7 @@ internal sealed class AudioSession : IDisposable
     private readonly Endpoint[] speakers;
     private readonly Dictionary<string, SpeakerSetup> layout;
     private readonly int bufferMs;
-    private readonly bool endpointMix, raw, testing;
+    private readonly bool endpointMix, raw, testing, mirrorDefault;
     private readonly object captureGate = new();
     private readonly LiveInputBuffer? liveInput;
     private readonly MultiSourceBus? multiBus;
@@ -143,7 +143,7 @@ internal sealed class AudioSession : IDisposable
 
     private AudioSession(SourceFormat source, bool expand, OutputMode mode,
         IReadOnlyList<(Endpoint, SpeakerSetup)> speakers, int bufferMs, bool live, bool endpointMix, bool raw,
-        bool testing, SoundPosition? position, bool appTracking = false)
+        bool testing, SoundPosition? position, bool appTracking = false, bool mirrorDefault = false)
     {
         this.source = source;
         this.expand = expand;
@@ -154,6 +154,7 @@ internal sealed class AudioSession : IDisposable
         this.endpointMix = endpointMix;
         this.raw = raw;
         this.testing = testing;
+        this.mirrorDefault = mirrorDefault;
         this.position = testing ? null : position;
         positionEffectEnabled = !testing && position != null;
         liveInput = live && !appTracking ? new LiveInputBuffer(source) : null;
@@ -227,7 +228,7 @@ internal sealed class AudioSession : IDisposable
                 : file?.WaveFormat ?? captureClient!.MixFormat;
             session = new AudioSession(new SourceFormat(format), expand && test == PlaybackTest.None,
                 outputMode, speakers, bufferMs, captureDevice != null, mirrorDefault || endpointMix, raw,
-                test != PlaybackTest.None, position, appTracking) { file = file };
+                test != PlaybackTest.None, position, appTracking, mirrorDefault) { file = file };
             if (captureDevice != null)
             {
                 if (!appTracking)
@@ -515,8 +516,11 @@ internal sealed class AudioSession : IDisposable
             UpdateOutputs(outputs.ToArray());
             if (liveInput != null)
             {
-                foreach (var buffered in liveInput.Drain())
-                    pipeline!.Feed(buffered, sourceGain);
+                if (mirrorDefault)
+                    liveInput.DiscardPending();
+                else
+                    foreach (var buffered in liveInput.Drain())
+                        pipeline!.Feed(buffered, sourceGain);
             }
         }
         foreach (var output in outputs)
@@ -610,7 +614,7 @@ internal sealed class AudioSession : IDisposable
                 {
                     var data = args.Buffer.AsSpan(0, args.BytesRecorded);
                     float gain = sourceGain;
-                    if (gain > 0) liveInput!.Accept(data, Stopwatch.GetTimestamp(), pipeline == null);
+                    if (gain > 0) liveInput!.Accept(data, Stopwatch.GetTimestamp(), pipeline == null && !mirrorDefault);
                     pipeline?.Feed(data, gain);
                 }
             };

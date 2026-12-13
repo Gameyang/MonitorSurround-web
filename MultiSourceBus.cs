@@ -32,8 +32,8 @@ internal sealed class MultiSourceBus
             Mixer = mixer;
             Placement = placement;
             ring = new Vector2[Math.Max(1024, sampleRate / 5)]; // 200 ms capacity
-            primeFrames = Math.Max(64, sampleRate * 15 / 1000);
-            maxFrames = Math.Max(primeFrames * 2, sampleRate * 80 / 1000);
+            primeFrames = Math.Max(64, sampleRate * 10 / 1000);
+            maxFrames = Math.Max(primeFrames * 2, sampleRate * 40 / 1000);
         }
 
         public void Push(ReadOnlySpan<float> interleavedStereo, long now)

@@ -52,6 +52,8 @@ internal sealed class LiveInputBuffer(SourceFormat source, int idleMilliseconds 
         return buffered;
     }
 
+    public void DiscardPending() => Clear();
+
     public void Reset()
     {
         lastSignal = null;

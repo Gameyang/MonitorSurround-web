@@ -33,6 +33,8 @@ Run("Multi-source lifecycle updates placements and idles cleanly", CheckMultiSou
 Run("App process tree and window display matching", CheckAppDisplaySelection);
 Run("Process loopback capture initializes and stops cleanly", CheckProcessLoopbackSmoke);
 Run("Release update parsing, version comparison and SHA-256 verification", CheckAppUpdater);
+Run("Live mirror discard drops stale startup pre-roll while staying active", CheckLiveDiscardPending);
+Run("Process tracker prunes descendant sessions covered by ancestor tree", CheckAncestorDescendantPruning);
 
 static void CheckLanguages()
 {
@@ -972,6 +974,39 @@ static void CheckAppUpdater()
     string portableExe = Path.Combine(fakeLocal, "Portable", "MonitorSurround.exe");
     Require(AppUpdater.IsInstalledCopy(installedExe, fakeLocal), "Detects installed executable path");
     Require(!AppUpdater.IsInstalledCopy(portableExe, fakeLocal), "Distinguishes portable executable path");
+}
+
+static void CheckLiveDiscardPending()
+{
+    var format = new SourceFormat(WaveFormat.CreateIeeeFloatWaveFormat(48000, 2));
+    var buffer = new LiveInputBuffer(format);
+    long now = Stopwatch.GetTimestamp();
+    float[] tone = Enumerable.Repeat(0.4f, 960 * 2).ToArray();
+    buffer.Accept(MemoryMarshal.AsBytes(tone.AsSpan()), now, bufferForStart: true);
+    Require(buffer.BufferedBytes > 0 && buffer.IsSignalRecent(now), "Live buffer queues startup audio when signal arrives");
+    buffer.DiscardPending();
+    Require(buffer.BufferedBytes == 0 && buffer.Drain().Count == 0, "DiscardPending drops stale queued audio");
+    Require(buffer.IsSignalRecent(now), "DiscardPending preserves active signal tracking");
+}
+
+static void CheckAncestorDescendantPruning()
+{
+    var table = new Dictionary<uint, (uint ParentPid, string Name)>
+    {
+        [500] = (1, "steam.exe"),
+        [600] = (500, "steamwebhelper.exe"),
+        [601] = (600, "helper.exe"),
+        [700] = (1, "vlc.exe"),
+        [800] = (801, "cycleA.exe"),
+        [801] = (800, "cycleB.exe")
+    };
+    uint[] roots = [500, 600, 601, 700, 800];
+    var covered = AppDisplayResolver.MapCoveredDescendants(roots, table);
+    Require(covered.Count == 2 && covered[600] == 500 && covered[601] == 500,
+        $"Descendants covered by tracked ancestor tree map to root ({covered.Count})");
+    Require(!covered.ContainsKey(500) && !covered.ContainsKey(700),
+        "Root processes and unrelated apps are preserved");
+    Require(!covered.ContainsKey(800), "Cyclic parent chains terminate without self-covering");
 }
 
 static void Near(float actual, float expected, string message) =>

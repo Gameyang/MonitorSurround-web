@@ -10,7 +10,7 @@ ManifestDPIAware true
 !include "WinMessages.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.2.0"
+  !define VERSION "1.2.1"
 !endif
 
 !define APP_NAME "Monitor Surround"
