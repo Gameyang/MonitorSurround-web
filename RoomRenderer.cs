@@ -82,9 +82,17 @@ internal sealed partial class LayoutPlot
             center = Point(item.Setup.Center), left = Point(item.Setup.Left), right = Point(item.Setup.Right),
             panel = item.Setup.Panel
         });
+        var sourceList = sources.Select(item => new
+        {
+            id = item.Id, name = item.Name, position = Point(item.Position.Center),
+            displayIndex = item.DisplayIndex, autoTracked = item.AutoTracked,
+            active = item.Active, color = item.Color
+        });
+        var primary = sources.FirstOrDefault()?.Position.Center ?? SoundPosition.Default.Center;
         browser!.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
         {
-            selected, effect, music = Point(music.Center), speakers = layout
+            selected, selectedSource = selectedSourceId, effect,
+            music = Point(primary), sources = sourceList, speakers = layout
         }));
     }
 
@@ -108,6 +116,18 @@ internal sealed partial class LayoutPlot
             case "orbit":
                 View = RoomView.Orbit;
                 ViewChanged?.Invoke(View);
+                break;
+            case "selectSource":
+            case "moveSource":
+                string? sourceId = message.TryGetProperty("sourceId", out var idProp) ? idProp.GetString() : null;
+                if (string.IsNullOrEmpty(sourceId) || FindSource(sourceId) == null) return;
+                if (message.TryGetProperty("point", out var sourcePoint))
+                {
+                    if (selected != 0 || !string.Equals(sourceId, selectedSourceId, StringComparison.OrdinalIgnoreCase)) return;
+                    var value = new Vector3(sourcePoint[0].GetSingle(), -sourcePoint[2].GetSingle(), sourcePoint[1].GetSingle());
+                    if (float.IsFinite(value.LengthSquared())) SourceMoved?.Invoke(sourceId, value);
+                }
+                else SourceSelected?.Invoke(sourceId);
                 break;
             case "select":
             case "move":

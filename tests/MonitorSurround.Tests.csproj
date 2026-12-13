@@ -9,8 +9,12 @@
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <Compile Include="../localization/L.cs" Link="L.cs" />
+    <Compile Include="../AppDisplayTracker.cs" Link="AppDisplayTracker.cs" />
     <Compile Include="../DeviceMixOutput.cs" Link="DeviceMixOutput.cs" />
+    <Compile Include="../DisplayDiscovery.cs" Link="DisplayDiscovery.cs" />
     <Compile Include="../LiveInputBuffer.cs" Link="LiveInputBuffer.cs" />
+    <Compile Include="../MultiSourceBus.cs" Link="MultiSourceBus.cs" />
+    <Compile Include="../ProcessLoopbackCapture.cs" Link="ProcessLoopbackCapture.cs" />
     <Compile Include="../SpatialAudio.cs" Link="SpatialAudio.cs" />
     <Compile Include="../SpeakerBuffer.cs" Link="SpeakerBuffer.cs" />
   </ItemGroup>

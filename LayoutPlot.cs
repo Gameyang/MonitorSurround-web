@@ -7,6 +7,10 @@ internal enum RoomView { Orbit, Top, Front }
 
 internal sealed record RoomSpeaker(int Index, SpeakerSetup Setup, bool Original);
 
+internal sealed record RoomSource(
+    string Id, string Name, SoundPosition Position, int? DisplayIndex,
+    bool AutoTracked, bool Active, string Color);
+
 internal sealed partial class LayoutPlot : Control
 {
     public static readonly Color MusicColor = Color.FromArgb(255, 193, 106);
@@ -14,21 +18,25 @@ internal sealed partial class LayoutPlot : Control
     private const float InitialYaw = 0.23f, InitialPitch = 0.84f;
     private const float HalfPi = MathF.PI / 2;
     private RoomSpeaker[] speakers = [];
-    private SoundPosition music = SoundPosition.Default;
+    private RoomSource[] sources = [];
     private int selected;
+    private string? selectedSourceId = "default";
     private bool effect;
     private float yaw = InitialYaw, pitch = InitialPitch, zoom = 1;
     private Point anchor;
     private Vector3 startPosition;
     private float startYaw, startPitch;
     private bool rotating, dragging, vertical;
+    private string? dragSourceId;
     private decimal? turningFrom;
     private float dragScale;
     private readonly Font labelFont;
     private readonly Font smallFont;
 
     public event Action<int>? ItemSelected;
+    public event Action<string>? SourceSelected;
     public event Action<Vector3>? Moved;
+    public event Action<string, Vector3>? SourceMoved;
     public event Action<decimal>? Turned;
     public event Action<RoomView>? ViewChanged;
     public RoomView View { get; private set; }
@@ -37,7 +45,9 @@ internal sealed partial class LayoutPlot : Control
     private Vector3 RightVector => new(MathF.Cos(yaw), -MathF.Sin(yaw), 0);
     private Vector3 ForwardVector => new(MathF.Sin(yaw), MathF.Cos(yaw), 0);
     private Vector3 UpVector => ForwardVector * MathF.Sin(pitch) + Vector3.UnitZ * MathF.Cos(pitch);
-    private Vector3 SelectedPosition => selected == 0 ? music.Center : speakers.First(s => s.Index == selected).Setup.Center;
+    private Vector3 SelectedPosition => selected == 0
+        ? (FindSource(selectedSourceId) ?? sources.FirstOrDefault())?.Position.Center ?? SoundPosition.Default.Center
+        : speakers.First(s => s.Index == selected).Setup.Center;
 
     public LayoutPlot()
     {
@@ -63,14 +73,44 @@ internal sealed partial class LayoutPlot : Control
         base.Dispose(disposing);
     }
 
-    public void ShowLayout(RoomSpeaker[] layout, SoundPosition source, int index, bool enabled)
+    public void ShowLayout(RoomSpeaker[] layout, RoomSource[] sourceList, int index, string? sourceId, bool enabled)
     {
         speakers = layout;
-        music = source;
+        sources = sourceList;
         selected = index;
+        selectedSourceId = sourceId;
         effect = enabled;
         SendLayout();
         Invalidate();
+    }
+
+    private RoomSource? FindSource(string? id) =>
+        id == null ? null : sources.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    private Vector3 VisualPosition(RoomSource source)
+    {
+        Vector3 position = source.Position.Center;
+        if (!source.AutoTracked || source.DisplayIndex is not int displayIndex) return position;
+        var speaker = speakers.FirstOrDefault(item => item.Index == displayIndex);
+        if (speaker == null) return position;
+
+        var group = sources.Where(item => item.AutoTracked && item.DisplayIndex == displayIndex).ToArray();
+        int slot = Array.IndexOf(group, source);
+        float offset = group.Length > 1 && slot >= 0 ? (slot - (group.Length - 1) / 2f) * 0.22f : 0f;
+        float panelYaw = (float)(speaker.Setup.Panel?.Yaw ?? speaker.Setup.FacingYaw) * MathF.PI / 180f;
+        Vector3 front = new(MathF.Sin(panelYaw), -MathF.Cos(panelYaw), 0);
+        Vector3 right = new(MathF.Cos(panelYaw), MathF.Sin(panelYaw), 0);
+        return position + front * 0.11f + right * offset;
+    }
+
+    private static Color ParseColor(string? html)
+    {
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            try { return ColorTranslator.FromHtml(html); }
+            catch (Exception) { }
+        }
+        return MusicColor;
     }
 
     public void SetView(RoomView view)
@@ -104,7 +144,8 @@ internal sealed partial class LayoutPlot : Control
             horizontal = Math.Max(horizontal, Math.Abs(Vector3.Dot(point, RightVector)));
             verticalExtent = Math.Max(verticalExtent, Math.Abs(Vector3.Dot(point, UpVector)));
         }
-        Include(music.Center);
+        foreach (var item in sources)
+            Include(VisualPosition(item));
         foreach (var item in speakers)
         {
             Include(item.Setup.Left);
@@ -118,7 +159,7 @@ internal sealed partial class LayoutPlot : Control
         Origin.X + Vector3.Dot(point, RightVector) * scale,
         Origin.Y - Vector3.Dot(point, UpVector) * scale);
 
-    private int HitTest(Point mouse)
+    private (bool IsSource, string? SourceId, int SpeakerIndex) HitTest(Point mouse)
     {
         float scale = ScaleFactor();
         bool Near(Vector3 position, float width, float height)
@@ -126,11 +167,12 @@ internal sealed partial class LayoutPlot : Control
             var point = Project(position, scale);
             return Math.Abs(point.X - mouse.X) <= width * Unit && Math.Abs(point.Y - mouse.Y) <= height * Unit;
         }
-        if (selected != 0 && Near(SelectedPosition, 25, 17)) return selected;
-        if (Near(music.Center, 23, 23)) return 0;
+        if (selected != 0 && Near(SelectedPosition, 25, 17)) return (false, null, selected);
+        foreach (var item in sources.OrderByDescending(s => selected == 0 && string.Equals(s.Id, selectedSourceId, StringComparison.OrdinalIgnoreCase)))
+            if (Near(VisualPosition(item), 23, 23)) return (true, item.Id, 0);
         foreach (var item in speakers.OrderByDescending(item => item.Index == selected))
-            if (Near(item.Setup.Center, 30, 21)) return item.Index;
-        return -1;
+            if (Near(item.Setup.Center, 30, 21)) return (false, null, item.Index);
+        return (false, null, -1);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -139,19 +181,31 @@ internal sealed partial class LayoutPlot : Control
         if (e.Button is not (MouseButtons.Left or MouseButtons.Right)) return;
         Focus();
         anchor = e.Location;
-        int hit = HitTest(anchor);
+        var hit = HitTest(anchor);
         if (e.Button == MouseButtons.Right)
         {
-            turningFrom = speakers.FirstOrDefault(item => item.Index == hit)?.Setup.Panel?.Yaw;
-            if (turningFrom == null) hit = -1;
+            turningFrom = hit.IsSource ? null : speakers.FirstOrDefault(item => item.Index == hit.SpeakerIndex)?.Setup.Panel?.Yaw;
+            if (turningFrom == null) hit = (false, null, -1);
         }
-        if (hit >= 0)
+        if (hit.IsSource && hit.SourceId != null)
         {
-            ItemSelected?.Invoke(hit);
-            if (selected != hit) return;
+            SourceSelected?.Invoke(hit.SourceId);
+            if (selected != 0 || !string.Equals(selectedSourceId, hit.SourceId, StringComparison.OrdinalIgnoreCase)) return;
             startPosition = SelectedPosition;
             dragScale = ScaleFactor();
             dragging = true;
+            dragSourceId = hit.SourceId;
+            vertical = (ModifierKeys & Keys.Shift) != 0;
+            Cursor = vertical ? Cursors.SizeNS : Cursors.SizeAll;
+        }
+        else if (hit.SpeakerIndex >= 0)
+        {
+            ItemSelected?.Invoke(hit.SpeakerIndex);
+            if (selected != hit.SpeakerIndex) return;
+            startPosition = SelectedPosition;
+            dragScale = ScaleFactor();
+            dragging = true;
+            dragSourceId = null;
             vertical = (ModifierKeys & Keys.Shift) != 0;
             Cursor = turningFrom != null ? Cursors.SizeWE : vertical ? Cursors.SizeNS : Cursors.SizeAll;
         }
@@ -184,7 +238,12 @@ internal sealed partial class LayoutPlot : Control
             else
                 delta = RightVector * dx - ForwardVector * (dy / MathF.Sin(pitch));
             if (dx != 0 || dy != 0 || SelectedPosition != startPosition)
-                Moved?.Invoke(startPosition + delta / dragScale);
+            {
+                if (dragSourceId != null)
+                    SourceMoved?.Invoke(dragSourceId, startPosition + delta / dragScale);
+                else
+                    Moved?.Invoke(startPosition + delta / dragScale);
+            }
         }
         else if (rotating && (dx != 0 || dy != 0))
         {
@@ -198,7 +257,10 @@ internal sealed partial class LayoutPlot : Control
             Invalidate();
         }
         else
-            Cursor = HitTest(e.Location) < 0 ? Cursors.Default : Cursors.Hand;
+        {
+            var hover = HitTest(e.Location);
+            Cursor = !hover.IsSource && hover.SpeakerIndex < 0 ? Cursors.Default : Cursors.Hand;
+        }
     }
 
     protected override void OnMouseCaptureChanged(EventArgs e)
@@ -206,6 +268,7 @@ internal sealed partial class LayoutPlot : Control
         base.OnMouseCaptureChanged(e);
         if (Capture) return;
         dragging = rotating = false;
+        dragSourceId = null;
         turningFrom = null;
         Cursor = Cursors.Default;
         Invalidate();
@@ -239,14 +302,23 @@ internal sealed partial class LayoutPlot : Control
             graphics.DrawLine(ray, Origin, target);
             DrawHeight(graphics, scale, item.Setup.Center, color);
         }
-        var source = Project(music.Center, scale);
-        using var direction = new Pen(Color.FromArgb(effect ? 190 : 110, MusicColor), 2 * Unit) { DashStyle = DashStyle.Dash };
-        graphics.DrawLine(direction, Origin, source);
-        DrawHeight(graphics, scale, music.Center, MusicColor);
+        foreach (var item in sources)
+        {
+            Color color = ParseColor(item.Color);
+            Vector3 visual = VisualPosition(item);
+            var sourcePoint = Project(visual, scale);
+            int alpha = effect && item.Active ? 190 : 95;
+            using var direction = new Pen(Color.FromArgb(alpha, color), 2 * Unit) { DashStyle = DashStyle.Dash };
+            graphics.DrawLine(direction, Origin, sourcePoint);
+            DrawHeight(graphics, scale, visual, color);
+        }
         DrawListener(graphics);
         foreach (var item in speakers.Where(item => item.Index != selected))
             DrawSpeaker(graphics, scale, item);
-        DrawMusic(graphics, source, scale);
+        foreach (var item in sources.Where(s => selected != 0 || !string.Equals(s.Id, selectedSourceId, StringComparison.OrdinalIgnoreCase)))
+            DrawSource(graphics, item, scale);
+        if (selected == 0 && FindSource(selectedSourceId) is { } activeSource)
+            DrawSource(graphics, activeSource, scale);
         if (selected != 0) DrawSpeaker(graphics, scale, speakers.First(item => item.Index == selected));
         using var border = new Pen(MainForm.Border);
         graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
@@ -355,28 +427,34 @@ internal sealed partial class LayoutPlot : Control
                 center.X, center.Y - 31 * u, color);
     }
 
-    private void DrawMusic(Graphics graphics, PointF point, float scale)
+    private void DrawSource(Graphics graphics, RoomSource item, float scale)
     {
+        var point = Project(VisualPosition(item), scale);
         float x = point.X, y = point.Y, u = Unit;
-        using var fill = new SolidBrush(MusicColor);
-        using var glow = new SolidBrush(Color.FromArgb(effect ? 50 : 25, MusicColor));
-        using var halo = new Pen(Color.FromArgb(selected == 0 ? 220 : 90, MusicColor), 1.6f * u);
+        Color color = ParseColor(item.Color);
+        bool activeSelection = selected == 0 && string.Equals(item.Id, selectedSourceId, StringComparison.OrdinalIgnoreCase);
+        using var fill = new SolidBrush(Color.FromArgb(item.Active ? 255 : 150, color));
+        using var glow = new SolidBrush(Color.FromArgb(effect && item.Active ? 50 : 22, color));
+        using var halo = new Pen(Color.FromArgb(activeSelection ? 235 : 90, color), 1.8f * u);
         using var note = new Pen(MainForm.Background, 2.8f * u);
         using var dot = new SolidBrush(MainForm.Background);
         graphics.FillEllipse(glow, x - 27 * u, y - 27 * u, 54 * u, 54 * u);
-        if (selected == 0) graphics.DrawEllipse(halo, x - 22 * u, y - 22 * u, 44 * u, 44 * u);
+        if (activeSelection) graphics.DrawEllipse(halo, x - 22 * u, y - 22 * u, 44 * u, 44 * u);
         graphics.FillEllipse(fill, x - 17 * u, y - 17 * u, 34 * u, 34 * u);
         graphics.DrawLine(note, x + 2 * u, y + 5 * u, x + 2 * u, y - 8 * u);
         graphics.DrawLine(note, x + 1 * u, y - 8 * u, x + 8 * u, y - 6 * u);
         graphics.FillEllipse(dot, x - 7 * u, y + 1 * u, 10 * u, 8 * u);
+        string text = item.AutoTracked && item.DisplayIndex is int displayIdx
+            ? $"{item.Name} · #{displayIdx}"
+            : item.Name;
         // Prefer the right edge, but avoid drawing over a monitor in elevation view.
         foreach (var offset in new[] { new PointF(45, 0), new PointF(0, -41), new PointF(-45, 0), new PointF(0, 41) })
         {
             var label = new PointF(x + offset.X * u, y + offset.Y * u);
             bool Covers(PointF center) => Math.Abs(label.X - center.X) < 48 * u && Math.Abs(label.Y - center.Y) < 32 * u;
             if (label.X < 23 * u || label.X > Width - 23 * u || label.Y < 14 * u || label.Y > Height - 14 * u ||
-                Covers(Origin) || speakers.Any(item => Covers(Project(item.Setup.Center, scale)))) continue;
-            Caption(graphics, L.T("음원", "Source", "音源", "音源"), label.X, label.Y, MusicColor, bold: true);
+                Covers(Origin) || speakers.Any(speaker => Covers(Project(speaker.Setup.Center, scale)))) continue;
+            Caption(graphics, text, label.X, label.Y, color, bold: true);
             break;
         }
     }

@@ -7,11 +7,15 @@ namespace MonitorSurround;
 internal sealed record DisplayInfo(string Key, string Name, decimal Width, decimal Height, int Rotation)
 {
     public Guid? ContainerId { get; init; }
+    public string? GdiName { get; init; }
 }
+
+internal sealed record DisplayMatchCandidate(string Id, string Label, bool IsDisplay, bool Enabled, DisplayInfo? Physical);
 
 internal static class DisplayDiscovery
 {
     private const uint OnlyActivePaths = 2;
+    private const uint GetSourceName = 1;
     private const uint GetTargetName = 2;
     private const uint IndirectVirtual = 17;
     private const int InsufficientBuffer = 122;
@@ -40,7 +44,7 @@ internal static class DisplayDiscovery
             var displays = new Dictionary<string, DisplayInfo>(StringComparer.OrdinalIgnoreCase);
             for (int index = 0; index < pathCount; index++)
             {
-                var display = ReadDisplay(paths[index].Target);
+                var display = ReadDisplay(paths[index].Source, paths[index].Target);
                 if (display != null) displays.TryAdd(display.Key, display);
             }
             return displays.Values.ToArray();
@@ -55,6 +59,40 @@ internal static class DisplayDiscovery
         return matches.Length == 1 ? matches[0] : null;
     }
 
+    public static int MatchGdiDisplay(string? gdiName, IReadOnlyList<DisplayMatchCandidate> candidates,
+        IReadOnlyList<DisplayInfo> allDisplays)
+    {
+        if (string.IsNullOrWhiteSpace(gdiName)) return -1;
+
+        int fallbackIndex = -1;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (!string.Equals(candidates[i].Physical?.GdiName, gdiName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (candidates[i].Enabled) return i;
+            if (fallbackIndex < 0) fallbackIndex = i;
+        }
+        if (fallbackIndex >= 0) return fallbackIndex;
+
+        var display = allDisplays.FirstOrDefault(item =>
+            string.Equals(item.GdiName, gdiName, StringComparison.OrdinalIgnoreCase));
+        if (display == null || string.IsNullOrWhiteSpace(display.Name)) return -1;
+
+        var nameMatches = new List<int>();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            var candidate = candidates[i];
+            if (!candidate.IsDisplay || candidate.Physical != null || string.IsNullOrWhiteSpace(candidate.Label)) continue;
+            if (candidate.Label.Contains(display.Name, StringComparison.OrdinalIgnoreCase) ||
+                display.Name.Contains(candidate.Label, StringComparison.OrdinalIgnoreCase))
+            {
+                nameMatches.Add(i);
+            }
+        }
+        if (nameMatches.Count == 1) return nameMatches[0];
+        var enabledMatches = nameMatches.Where(idx => candidates[idx].Enabled).ToArray();
+        return enabledMatches.Length == 1 ? enabledMatches[0] : -1;
+    }
+
     public static Guid? AudioContainerId(string endpointId)
     {
         if (!OperatingSystem.IsWindows() || endpointId.Length > 128 ||
@@ -63,7 +101,7 @@ internal static class DisplayDiscovery
         return ReadContainerId(@"SWD\MMDEVAPI\" + endpointId);
     }
 
-    private static DisplayInfo? ReadDisplay(TargetPath target)
+    private static DisplayInfo? ReadDisplay(SourcePath source, TargetPath target)
     {
         if (target.Available == 0 || target.OutputTechnology == IndirectVirtual) return null;
         var info = new TargetName
@@ -79,10 +117,27 @@ internal static class DisplayDiscovery
         if (DisplayConfigGetDeviceInfo(ref info) != 0 || !TryMonitorInstance(info.Path, out var model, out var instance))
             return null;
 
+        var sourceInfo = new SourceName
+        {
+            Header = new DeviceInfoHeader
+            {
+                Type = GetSourceName,
+                Size = (uint)Marshal.SizeOf<SourceName>(),
+                Adapter = source.Adapter,
+                Id = source.Id
+            }
+        };
+        string? gdiName = DisplayConfigGetDeviceInfo(ref sourceInfo) == 0 && !string.IsNullOrWhiteSpace(sourceInfo.ViewGdiDeviceName)
+            ? sourceInfo.ViewGdiDeviceName.Trim() : null;
+
         var (width, height) = ReadSize(instance);
         string name = string.IsNullOrWhiteSpace(info.FriendlyName) ? model : info.FriendlyName.Trim();
         int rotation = target.Rotation is >= 1 and <= 4 ? ((int)target.Rotation - 1) * 90 : 0;
-        return new DisplayInfo(info.Path!, name, width, height, rotation) { ContainerId = ReadContainerId(instance) };
+        return new DisplayInfo(info.Path!, name, width, height, rotation)
+        {
+            ContainerId = ReadContainerId(instance),
+            GdiName = gdiName
+        };
     }
 
     private static bool TryMonitorInstance(string? path, out string model, out string instance)
@@ -180,6 +235,13 @@ internal static class DisplayDiscovery
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SourceName
+    {
+        public DeviceInfoHeader Header;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string? ViewGdiDeviceName;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct TargetName
     {
         public DeviceInfoHeader Header;
@@ -203,6 +265,9 @@ internal static class DisplayDiscovery
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int QueryDisplayConfig(uint flags, ref uint paths, [Out] PathInfo[] pathInfo,
         ref uint modes, [Out] ModeInfo[] modeInfo, IntPtr topology);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern int DisplayConfigGetDeviceInfo(ref SourceName info);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int DisplayConfigGetDeviceInfo(ref TargetName info);

@@ -16,7 +16,7 @@
   canvas { display: block; }
   #labels { position: absolute; inset: 0; pointer-events: none; }
   .label { position: absolute; white-space: nowrap; transform: translate(-50%, -50%); }
-  .label[data-index] { pointer-events: auto; }
+  .label[data-index], .label[data-source-id] { pointer-events: auto; }
   .device { border-radius: 4px; padding: 3px 5px; background: #081321e8; border: 1px solid #496179; }
   .device.selected { border-color: currentColor; }
   .device small { font-size: 10px; font-weight: 500; margin-left: 4px; color: #c4d4e5; }
@@ -25,10 +25,12 @@
   .selected.driver { box-shadow: 0 0 7px currentColor; }
   .driver.tiny { width: 6px; height: 6px; font-size: 0; background: currentColor; }
   .listener { text-shadow: 0 2px 4px #000; }
-  .source { display: grid; place-items: center; z-index: 1; width: 25px; height: 25px; border-radius: 50%;
+  .source { display: grid; place-items: center; z-index: 2; width: 25px; height: 25px; border-radius: 50%;
     background: #ffc777; color: #182130; font: bold 18px/1 "Segoe UI Symbol"; box-shadow: 0 0 16px #ffb45170; }
-  .source.selected { outline: 1.5px solid #ffc777; outline-offset: 3px; }
-  .source-text { color: #ffce8a; text-shadow: 0 1px 4px #000; }
+  .source.selected { outline: 2px solid #ffffff; outline-offset: 2px; }
+  .source.idle { opacity: 0.55; }
+  .source-text { color: #ffce8a; text-shadow: 0 1px 4px #000; z-index: 2; }
+  .source-text.idle { opacity: 0.65; }
   #ruler { position: absolute; left: 14px; bottom: 12px; border-bottom: 1px solid #9bb2ca; text-align: center;
     color: #a7bfd6; font-size: 10px; padding-bottom: 4px; pointer-events: none; }
   #direction { position: absolute; right: 16px; top: 13px; color: #aec6dd; text-align: center; pointer-events: none; }

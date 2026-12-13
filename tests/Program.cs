@@ -26,6 +26,12 @@ Run("Live delay changes preserve queued audio and drain the active tail", CheckL
 Run("Short live audio survives a capture pause", CheckShortLiveAudio);
 Run("Independent render clock drift", CheckDrift);
 Run("Language selection, regional fallback and formatting", CheckLanguages);
+Run("Screen-oriented spatial placement focuses audio on target display", CheckScreenOrientedSpatial);
+Run("Multi-source bus separates concurrent app streams by display", CheckMultiSourceSeparation);
+Run("Multi-source soft limiter bounds peaks cleanly", CheckMultiSourceSoftLimit);
+Run("Multi-source lifecycle updates placements and idles cleanly", CheckMultiSourceLifecycle);
+Run("App process tree and window display matching", CheckAppDisplaySelection);
+Run("Process loopback capture initializes and stops cleanly", CheckProcessLoopbackSmoke);
 
 static void CheckLanguages()
 {
@@ -700,6 +706,216 @@ static void ReadSteady(SpeakerBuffer ring, byte[] output, int frames)
         if (sample != 0.25f)
             throw new InvalidOperationException($"Clock correction produced a dropout ({sample})");
     }
+}
+
+static void CheckScreenOrientedSpatial()
+{
+    var format = new SourceFormat(WaveFormat.CreateIeeeFloatWaveFormat(48000, 2));
+    var left = Speaker("left", -0.76m, 1.35m, 0, 0.48m);
+    var center = Speaker("center", 0, 1.35m, 0, 0.48m);
+    var right = Speaker("right", 0.76m, 1.35m, 0, 0.48m);
+    SpeakerSetup[] outputs = [left, center, right];
+
+    var mixer = new SpatialMixer(format, outputs, true, OutputMode.Spatial,
+        new SourcePlacement(new SoundPosition(left.X, left.Y, left.Z), OrientToPosition: true, AnchorDisplay: left));
+    float[] input = Enumerable.Repeat(0.5f, 2000 * 2).ToArray();
+    float[][] buffers = [new float[2000 * 2], new float[2000 * 2], new float[2000 * 2]];
+    mixer.Mix(MemoryMarshal.AsBytes(input.AsSpan()), buffers);
+
+    float leftAmp = MathF.Abs(buffers[0][^2]) + MathF.Abs(buffers[0][^1]);
+    float centerAmp = MathF.Abs(buffers[1][^2]) + MathF.Abs(buffers[1][^1]);
+    float rightAmp = MathF.Abs(buffers[2][^2]) + MathF.Abs(buffers[2][^1]);
+    Require(leftAmp > centerAmp * 2f && leftAmp > rightAmp * 5.6f,
+        $"Left anchor must focus strongly on left monitor (L={leftAmp:F4}, C={centerAmp:F4}, R={rightAmp:F4})");
+
+    mixer.UpdateLayout(outputs, new SourcePlacement(new SoundPosition(right.X, right.Y, right.Z), OrientToPosition: true, AnchorDisplay: right));
+    mixer.Mix(MemoryMarshal.AsBytes(input.AsSpan()), buffers);
+    float leftAfter = MathF.Abs(buffers[0][^2]) + MathF.Abs(buffers[0][^1]);
+    float rightAfter = MathF.Abs(buffers[2][^2]) + MathF.Abs(buffers[2][^1]);
+    Require(rightAfter > leftAfter * 5.6f && MathF.Abs(rightAfter - leftAmp) < 0.002f,
+        $"Right anchor should mirror left anchor (L={leftAfter:F4}, R={rightAfter:F4})");
+
+    var low = Speaker("low", 0, 1.35m, 0, 0.48m);
+    var high = Speaker("high", 0, 1.35m, 0.80m, 0.48m);
+    var vertMixer = new SpatialMixer(format, [low, high], false, OutputMode.Spatial,
+        new SourcePlacement(new SoundPosition(high.X, high.Y, high.Z), OrientToPosition: true, AnchorDisplay: high));
+    float[][] vertBuffers = [new float[2000 * 2], new float[2000 * 2]];
+    vertMixer.Mix(MemoryMarshal.AsBytes(input.AsSpan()), vertBuffers);
+    float lowAmp = MathF.Abs(vertBuffers[0][^2]) + MathF.Abs(vertBuffers[0][^1]);
+    float highAmp = MathF.Abs(vertBuffers[1][^2]) + MathF.Abs(vertBuffers[1][^1]);
+    Require(highAmp > lowAmp * 1.5f, $"Upper display anchor should favor upper monitor (low={lowAmp:F4}, high={highAmp:F4})");
+}
+
+static void CheckMultiSourceSeparation()
+{
+    const int rate = 48000;
+    const int blockFrames = 480;
+    const int blocks = 10;
+    var left = Speaker("left", -0.76m, 1.35m, 0, 0.48m);
+    var right = Speaker("right", 0.76m, 1.35m, 0, 0.48m);
+    var bus = new MultiSourceBus(rate, [left, right], true, OutputMode.Spatial);
+    bus.UpsertSource("app:a", new SourcePlacement(new SoundPosition(left.X, left.Y, left.Z), true, left));
+    bus.UpsertSource("app:b", new SourcePlacement(new SoundPosition(right.X, right.Y, right.Z), true, right));
+
+    var leftOut = new float[blocks * blockFrames];
+    var rightOut = new float[blocks * blockFrames];
+    var blockA = new float[blockFrames * 2];
+    var blockB = new float[blockFrames * 2];
+    float[][] mixed = [new float[blockFrames * 2], new float[blockFrames * 2]];
+    long now = Stopwatch.GetTimestamp();
+
+    for (int b = 0; b < blocks; b++)
+    {
+        for (int i = 0; i < blockFrames; i++)
+        {
+            int sampleIdx = b * blockFrames + i;
+            float sA = 0.4f * MathF.Sin(2f * MathF.PI * 500f * sampleIdx / rate);
+            float sB = 0.4f * MathF.Sin(2f * MathF.PI * 1500f * sampleIdx / rate);
+            blockA[i * 2] = blockA[i * 2 + 1] = sA;
+            blockB[i * 2] = blockB[i * 2 + 1] = sB;
+        }
+        bus.PushSamples("app:a", blockA, now);
+        bus.PushSamples("app:b", blockB, now);
+        bus.MixBlock(blockFrames, mixed, now);
+        for (int i = 0; i < blockFrames; i++)
+        {
+            float lSample = (mixed[0][i * 2] + mixed[0][i * 2 + 1]) * 0.5f;
+            float rSample = (mixed[1][i * 2] + mixed[1][i * 2 + 1]) * 0.5f;
+            Require(float.IsFinite(lSample) && MathF.Abs(lSample) <= 0.95f, "Left output stayed finite and bounded");
+            Require(float.IsFinite(rSample) && MathF.Abs(rSample) <= 0.95f, "Right output stayed finite and bounded");
+            leftOut[b * blockFrames + i] = lSample;
+            rightOut[b * blockFrames + i] = rSample;
+        }
+    }
+
+    static float ToneMagnitude(ReadOnlySpan<float> signal, float freq, int rate)
+    {
+        double cosSum = 0, sinSum = 0;
+        for (int i = 0; i < signal.Length; i++)
+        {
+            double phase = 2 * Math.PI * freq * i / rate;
+            cosSum += signal[i] * Math.Cos(phase);
+            sinSum += signal[i] * Math.Sin(phase);
+        }
+        return (float)Math.Sqrt(cosSum * cosSum + sinSum * sinSum) / signal.Length;
+    }
+
+    var leftTail = leftOut.AsSpan(5 * blockFrames);
+    var rightTail = rightOut.AsSpan(5 * blockFrames);
+    float l500 = ToneMagnitude(leftTail, 500f, rate);
+    float l1500 = ToneMagnitude(leftTail, 1500f, rate);
+    float r500 = ToneMagnitude(rightTail, 500f, rate);
+    float r1500 = ToneMagnitude(rightTail, 1500f, rate);
+    Require(l500 > l1500 * 6f, $"Left monitor must carry predominantly source A (500Hz={l500:F4}, 1500Hz={l1500:F4})");
+    Require(r1500 > r500 * 6f, $"Right monitor must carry predominantly source B (1500Hz={r1500:F4}, 500Hz={r500:F4})");
+}
+
+static void CheckMultiSourceSoftLimit()
+{
+    Near(SpatialMixer.SoftLimit(0f), 0f, "Soft limiter preserves zero");
+    Near(SpatialMixer.SoftLimit(0.85f), 0.85f, "Soft limiter is linear up to +0.85");
+    Near(SpatialMixer.SoftLimit(-0.85f), -0.85f, "Soft limiter is linear down to -0.85");
+    float mild = SpatialMixer.SoftLimit(0.90f);
+    float strong = SpatialMixer.SoftLimit(1.05f);
+    float extreme = SpatialMixer.SoftLimit(3.0f);
+    float negative = SpatialMixer.SoftLimit(-5.0f);
+    Require(mild > 0.85f && mild < strong && strong < 0.95f && extreme <= 0.95f,
+        $"Positive peaks saturate monotonically below 0.95 ({mild:F4}, {strong:F4}, {extreme:F4})");
+    Require(negative < -0.85f && negative >= -0.95f, $"Negative peaks saturate above -0.95 ({negative:F4})");
+    Near(SpatialMixer.SoftLimit(float.NaN), 0f, "Soft limiter zeroes NaN");
+    Near(SpatialMixer.SoftLimit(float.PositiveInfinity), 0f, "Soft limiter zeroes Infinity");
+}
+
+static void CheckMultiSourceLifecycle()
+{
+    const int rate = 48000;
+    const int frames = 960;
+    var left = Speaker("left", -0.76m, 1.35m, 0, 0.48m);
+    var right = Speaker("right", 0.76m, 1.35m, 0, 0.48m);
+    var bus = new MultiSourceBus(rate, [left, right], false, OutputMode.Spatial);
+    long t0 = Stopwatch.GetTimestamp();
+    bus.UpsertSource("a", new SourcePlacement(new SoundPosition(left.X, left.Y, left.Z), true, left));
+    float[] tone = Enumerable.Repeat(0.3f, frames * 2).ToArray();
+    bus.PushSamples("a", tone, t0);
+    Require(bus.HasRecentSignal(t0), "Active channel signals bus");
+    Require(bus.GetPeak("a") >= 0.29f, "Channel peak tracks pushed level");
+
+    float[][] mixed = [new float[frames * 2], new float[frames * 2]];
+    Require(bus.MixBlock(frames, mixed, t0), "Primed block mixes audio");
+    Require(mixed[0][^1] > mixed[1][^1] * 2f, "Source A starts anchored to left");
+
+    bus.UpdateLayout([left, right], new Dictionary<string, SourcePlacement?>
+    {
+        ["a"] = new SourcePlacement(new SoundPosition(right.X, right.Y, right.Z), true, right)
+    }, positionEffect: true);
+    for (int i = 0; i < 4; i++)
+    {
+        bus.PushSamples("a", tone, t0);
+        bus.MixBlock(frames, mixed, t0);
+    }
+    Require(mixed[1][^1] > mixed[0][^1] * 2f, "Live layout move shifts source A to right");
+
+    bus.UpsertSource("b", new SourcePlacement(new SoundPosition(left.X, left.Y, left.Z), true, left));
+    bus.PushSamples("b", tone, t0);
+    bus.RemoveSource("a");
+    Require(bus.ActiveSourceCount == 1 && bus.MixBlock(frames, mixed, t0), "Remaining source continues after removal");
+    Require(!bus.HasRecentSignal(t0 + Stopwatch.Frequency * 2, idleMilliseconds: 750), "Bus enters idle after timeout");
+}
+
+static void CheckAppDisplaySelection()
+{
+    var table = new Dictionary<uint, (uint ParentPid, string Name)>
+    {
+        [1] = (0, "explorer.exe"),
+        [100] = (1, "chrome.exe"),
+        [101] = (100, "chrome.exe"),
+        [102] = (101, "chrome.exe"),
+        [200] = (1, "vlc.exe"),
+        [300] = (301, "loopA.exe"),
+        [301] = (300, "loopB.exe")
+    };
+    Require(AppDisplayResolver.ResolveRootPid(102, table) == 100, "Browser child resolves to root process");
+    Require(AppDisplayResolver.ResolveRootPid(200, table) == 200, "Standalone player is its own root");
+    Require(AppDisplayResolver.ResolveRootPid(300, table) == 300, "Differently named parent stops walk cleanly");
+
+    var tree = AppDisplayResolver.CollectTreePids(100, table);
+    Require(tree.SetEquals([100u, 101u, 102u]), "CollectTreePids collects entire browser process tree");
+
+    var pick = AppDisplayResolver.PickBestDisplay([
+        new WindowCandidate(1, 100, 0, 0, 80, 40, @"\\.\DISPLAY2", 1920, 1080, true, true, 0),
+        new WindowCandidate(2, 100, 0, 0, 800, 600, @"\\.\DISPLAY2", 1920, 1080, false, false, 1),
+        new WindowCandidate(3, 100, 0, 0, 1280, 720, @"\\.\DISPLAY1", 1920, 1080, true, true, 2)
+    ]);
+    Require(pick == @"\\.\DISPLAY1", $"Foreground window beats background window ({pick})");
+
+    var fullscreenPick = AppDisplayResolver.PickBestDisplay([
+        new WindowCandidate(2, 100, 0, 0, 1920, 1080, @"\\.\DISPLAY2", 1920, 1080, false, false, 3),
+        new WindowCandidate(3, 100, 0, 0, 1280, 720, @"\\.\DISPLAY1", 1920, 1080, true, true, 1)
+    ]);
+    Require(fullscreenPick == @"\\.\DISPLAY2", $"Fullscreen video beats smaller foreground window ({fullscreenPick})");
+
+    var disp1 = new DisplayInfo("k1", "DELL U27", 0.60m, 0.34m, 0) { GdiName = @"\\.\DISPLAY1" };
+    var disp2 = new DisplayInfo("k2", "LG ULTRAGEAR", 0.60m, 0.34m, 0) { GdiName = @"\\.\DISPLAY2" };
+    DisplayMatchCandidate[] candidates = [
+        new("id1", "DELL U27 (NVIDIA)", true, false, disp1),
+        new("id2", "DELL U27 (Active)", true, true, disp1),
+        new("id3", "LG ULTRAGEAR (DisplayPort)", true, true, null)
+    ];
+    Require(DisplayDiscovery.MatchGdiDisplay(@"\\.\DISPLAY1", candidates, [disp1, disp2]) == 1,
+        "Exact GDI match prefers enabled candidate");
+    Require(DisplayDiscovery.MatchGdiDisplay(@"\\.\DISPLAY2", candidates, [disp1, disp2]) == 2,
+        "Fallback matches monitor friendly name when physical match is unavailable");
+    Require(DisplayDiscovery.MatchGdiDisplay(@"\\.\DISPLAY9", candidates, [disp1, disp2]) == -1,
+        "Unknown display returns -1");
+}
+
+static void CheckProcessLoopbackSmoke()
+{
+    if (!ProcessLoopbackCapture.IsSupported) return;
+    using var capture = new ProcessLoopbackCapture((uint)Environment.ProcessId, 48000, _ => { });
+    capture.Start();
+    Thread.Sleep(60);
+    capture.Dispose();
 }
 
 static void Near(float actual, float expected, string message) =>

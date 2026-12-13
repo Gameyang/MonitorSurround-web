@@ -109,9 +109,16 @@ internal sealed class AudioSession : IDisposable
     private readonly bool endpointMix, raw, testing;
     private readonly object captureGate = new();
     private readonly LiveInputBuffer? liveInput;
+    private readonly MultiSourceBus? multiBus;
+    private readonly object processGate = new();
+    private readonly Dictionary<uint, ProcessLoopbackCapture> processCaptures = [];
+    private readonly Dictionary<uint, long> failedPids = [];
+    private Dictionary<string, SourcePlacement?> latestPlacements = new(StringComparer.OrdinalIgnoreCase);
+    private bool positionEffectEnabled;
     private SoundPosition? position;
     private volatile RenderPipeline? pipeline;
     private volatile Output[] active = [];
+    private float[][]? multiMixed;
     private IWaveProvider? file;
     private LoopbackCapture? capture;
     private MMDevice? inputDevice;
@@ -119,6 +126,7 @@ internal sealed class AudioSession : IDisposable
     private bool sourceUsesHardwareVolume;
     private volatile float sourceGain = 1;
     private Task? reader;
+    private Thread? pumpThread;
     private bool disposed;
 
     public string Format => L.F("{0}채널 · {1:0.#} kHz", "{0} ch · {1:0.#} kHz",
@@ -126,14 +134,16 @@ internal sealed class AudioSession : IDisposable
     public int OutputCount => active.Length;
     public int RawOutputCount => active.Count(output => output.Player is DeviceMixOutput { RawActive: true });
     public int SelectedOutputCount => speakers.Length;
-    public bool IsLive => liveInput != null;
+    public bool IsLive => liveInput != null || multiBus != null;
+    public bool IsAppTracking => multiBus != null;
+    public int TrackedAppCount { get { lock (processGate) return processCaptures.Count; } }
     public float SourceGain => sourceGain;
     public List<string> Warnings { get; } = [];
     public event Action<AudioSession, string, bool>? StatusChanged;
 
     private AudioSession(SourceFormat source, bool expand, OutputMode mode,
         IReadOnlyList<(Endpoint, SpeakerSetup)> speakers, int bufferMs, bool live, bool endpointMix, bool raw,
-        bool testing, SoundPosition? position)
+        bool testing, SoundPosition? position, bool appTracking = false)
     {
         this.source = source;
         this.expand = expand;
@@ -145,7 +155,11 @@ internal sealed class AudioSession : IDisposable
         this.raw = raw;
         this.testing = testing;
         this.position = testing ? null : position;
-        liveInput = live ? new LiveInputBuffer(source) : null;
+        positionEffectEnabled = !testing && position != null;
+        liveInput = live && !appTracking ? new LiveInputBuffer(source) : null;
+        multiBus = appTracking
+            ? new MultiSourceBus(source.Format.SampleRate, speakers.Select(pair => pair.Item2).ToArray(), expand, mode)
+            : null;
         context = SynchronizationContext.Current ?? throw new InvalidOperationException(L.T(
             "Windows UI 컨텍스트가 필요합니다.", "A Windows UI context is required.",
             "WindowsのUIコンテキストが必要です。", "需要 Windows UI 上下文。"));
@@ -154,8 +168,23 @@ internal sealed class AudioSession : IDisposable
     public static AudioSession Start(Endpoint? input, string? wav, IReadOnlyList<(Endpoint, SpeakerSetup)> speakers,
         int bufferMs, bool expand, OutputMode mode = OutputMode.Spatial, PlaybackTest test = PlaybackTest.None,
         bool mirrorDefault = false, bool raw = false, bool endpointMix = false, bool compensateSource = true,
-        SoundPosition? position = null)
+        SoundPosition? position = null, bool appTracking = false)
     {
+        if (appTracking)
+        {
+            if (mirrorDefault || test != PlaybackTest.None || input == null)
+                throw new InvalidOperationException(L.T(
+                    "앱별 추적 모드는 시스템 오디오 입력 장치가 필요합니다.",
+                    "Per-app tracking mode requires a System audio input device.",
+                    "アプリ別追従モードにはシステム音声の入力デバイスが必要です。",
+                    "按应用追踪模式需要系统音频输入设备。"));
+            if (!ProcessLoopbackCapture.IsSupported)
+                throw new NotSupportedException(L.T(
+                    "앱별 오디오 분리는 Windows 10 빌드 20348 또는 Windows 11 이상이 필요합니다.",
+                    "Per-app audio separation requires Windows 10 build 20348 or Windows 11 or later.",
+                    "アプリ別の音声分離には Windows 10 ビルド 20348 または Windows 11 以降が必要です。",
+                    "按应用分离音频需要 Windows 10 版本 20348 或 Windows 11 及更高版本。"));
+        }
         if (mirrorDefault && input == null) throw new InvalidOperationException(L.T(
             "Windows 기본 재생 장치를 찾을 수 없습니다.", "The Windows default playback device could not be found.",
             "Windowsの既定の再生デバイスが見つかりません。", "找不到 Windows 默认播放设备。"));
@@ -193,16 +222,21 @@ internal sealed class AudioSession : IDisposable
                 _ => mirrorDefault ? OutputMode.Simultaneous : mode
             };
             file = test != PlaybackTest.None ? new TestTone(test) : wav == null ? null : new WaveFileReader(wav);
-            WaveFormat format = file?.WaveFormat ?? captureClient!.MixFormat;
+            WaveFormat format = appTracking
+                ? WaveFormat.CreateIeeeFloatWaveFormat(captureClient!.MixFormat.SampleRate, 2)
+                : file?.WaveFormat ?? captureClient!.MixFormat;
             session = new AudioSession(new SourceFormat(format), expand && test == PlaybackTest.None,
                 outputMode, speakers, bufferMs, captureDevice != null, mirrorDefault || endpointMix, raw,
-                test != PlaybackTest.None, position) { file = file };
+                test != PlaybackTest.None, position, appTracking) { file = file };
             if (captureDevice != null)
             {
-                session.capture = new LoopbackCapture(captureDevice) { WaveFormat = format };
-                session.inputDevice = captureDevice;
-                captureDevice = null;
-                if (mirrorDefault && compensateSource) session.WatchSourceVolume();
+                if (!appTracking)
+                {
+                    session.capture = new LoopbackCapture(captureDevice) { WaveFormat = format };
+                    session.inputDevice = captureDevice;
+                    captureDevice = null;
+                    if (mirrorDefault && compensateSource) session.WatchSourceVolume();
+                }
             }
             else
                 session.StartOutputs();
@@ -225,10 +259,14 @@ internal sealed class AudioSession : IDisposable
 
     public float Peak(string id) => active.FirstOrDefault(output => output.Device.Id == id)?.Buffer.Peak ?? 0;
 
-    public void UpdateLayout(IReadOnlyList<SpeakerSetup> layout, SoundPosition? position)
+    public float SourcePeak(string id) => multiBus?.GetPeak(id) ?? 0;
+
+    public void UpdateLayout(IReadOnlyList<SpeakerSetup> layout, SoundPosition? position,
+        IReadOnlyDictionary<string, SourcePlacement?>? sourcePlacements = null)
     {
         if (disposed || testing) return;
         bool changed = position != this.position;
+        if (sourcePlacements != null) changed = true;
         foreach (var setup in layout)
         {
             if (!this.layout.TryGetValue(setup.Id, out var previous) || setup == previous) continue;
@@ -237,21 +275,172 @@ internal sealed class AudioSession : IDisposable
         }
         if (!changed) return;
         this.position = position;
+        if (sourcePlacements != null)
+        {
+            latestPlacements = new Dictionary<string, SourcePlacement?>(sourcePlacements, StringComparer.OrdinalIgnoreCase);
+            positionEffectEnabled = sourcePlacements.Values.Any(value => value != null) || position != null;
+        }
+        else
+        {
+            positionEffectEnabled = position != null;
+        }
 
-        var current = active;
-        if (current.Length == 0) return;
-        var currentLayout = current.Select(output => this.layout[output.Device.Id]).ToArray();
+        if (multiBus != null)
+        {
+            var current = active;
+            var targetSetups = current.Length > 0
+                ? current.Select(output => this.layout[output.Device.Id]).ToArray()
+                : speakers.Select(endpoint => this.layout[endpoint.Id]).ToArray();
+            lock (captureGate)
+                multiBus.UpdateLayout(targetSetups, latestPlacements, positionEffectEnabled);
+
+            if (current.Length == 0) return;
+            float farthestMulti = FarthestSpeaker();
+            for (int index = 0; index < current.Length; index++)
+            {
+                var (left, right) = Delays(targetSetups[index], farthestMulti);
+                current[index].Buffer.UpdateDelay(left, right);
+            }
+            return;
+        }
+
+        var currentActive = active;
+        if (currentActive.Length == 0) return;
+        var currentLayout = currentActive.Select(output => this.layout[output.Device.Id]).ToArray();
         pipeline?.UpdateLayout(currentLayout, position);
         float farthest = FarthestSpeaker();
-        for (int index = 0; index < current.Length; index++)
+        for (int index = 0; index < currentActive.Length; index++)
         {
             var (left, right) = Delays(currentLayout[index], farthest);
-            current[index].Buffer.UpdateDelay(left, right);
+            currentActive[index].Buffer.UpdateDelay(left, right);
         }
+    }
+
+    public void SyncTrackedApps(IReadOnlyList<TrackedApp> apps,
+        IReadOnlyDictionary<string, SourcePlacement?> placements, bool positionEffect)
+    {
+        if (disposed || multiBus == null) return;
+
+        var activePids = apps.Select(app => app.RootPid).ToHashSet();
+        var toRemove = new List<(uint Pid, ProcessLoopbackCapture Capture)>();
+        var toAdd = new List<TrackedApp>();
+        long now = Environment.TickCount64;
+
+        lock (processGate)
+        {
+            latestPlacements = new Dictionary<string, SourcePlacement?>(placements, StringComparer.OrdinalIgnoreCase);
+            positionEffectEnabled = positionEffect;
+
+            foreach (var (pid, existing) in processCaptures.ToArray())
+            {
+                if (!activePids.Contains(pid))
+                {
+                    processCaptures.Remove(pid);
+                    toRemove.Add((pid, existing));
+                }
+            }
+
+            foreach (var app in apps)
+            {
+                if (processCaptures.ContainsKey(app.RootPid)) continue;
+                if (failedPids.TryGetValue(app.RootPid, out long failedAt) && now - failedAt < 10_000) continue;
+                toAdd.Add(app);
+            }
+        }
+
+        foreach (var (pid, existing) in toRemove)
+        {
+            multiBus.RemoveSource($"pid:{pid}");
+            existing.Dispose();
+        }
+
+        var current = active;
+        var targetSetups = current.Length > 0
+            ? current.Select(output => layout[output.Device.Id]).ToArray()
+            : speakers.Select(endpoint => layout[endpoint.Id]).ToArray();
+        lock (captureGate)
+            multiBus.UpdateLayout(targetSetups, placements, positionEffect);
+
+        foreach (var app in toAdd)
+        {
+            if (disposed) break;
+            var placement = positionEffect && placements.TryGetValue(app.Id, out var p) ? p : null;
+            multiBus.UpsertSource(app.Id, placement);
+            ProcessLoopbackCapture? loopback = null;
+            try
+            {
+                loopback = new ProcessLoopbackCapture(
+                    app.RootPid,
+                    source.Format.SampleRate,
+                    samples => multiBus.PushSamples(app.Id, samples, Stopwatch.GetTimestamp()),
+                    error => OnProcessCaptureStopped(app, error));
+                loopback.Start();
+
+                bool keep;
+                lock (processGate)
+                {
+                    keep = !disposed && !processCaptures.ContainsKey(app.RootPid);
+                    if (keep) processCaptures[app.RootPid] = loopback;
+                }
+                if (!keep) loopback.Dispose();
+            }
+            catch (Exception error)
+            {
+                loopback?.Dispose();
+                multiBus.RemoveSource(app.Id);
+                lock (processGate)
+                    failedPids[app.RootPid] = Environment.TickCount64;
+                string warning = $"{app.Name} · {error.Message}";
+                if (!Warnings.Contains(warning)) Warnings.Add(warning);
+            }
+        }
+    }
+
+    private void OnProcessCaptureStopped(TrackedApp app, Exception? error)
+    {
+        if (disposed || multiBus == null) return;
+        ProcessLoopbackCapture? removed = null;
+        lock (processGate)
+        {
+            if (processCaptures.TryGetValue(app.RootPid, out var existing))
+            {
+                processCaptures.Remove(app.RootPid);
+                removed = existing;
+            }
+            if (error != null) failedPids[app.RootPid] = Environment.TickCount64;
+        }
+        multiBus.RemoveSource(app.Id);
+        if (removed != null) ThreadPool.QueueUserWorkItem(_ => removed.Dispose());
     }
 
     public bool UpdateLiveOutputs()
     {
+        if (multiBus != null)
+        {
+            bool hasSignal = multiBus.HasRecentSignal(Stopwatch.GetTimestamp());
+            lock (captureGate)
+            {
+                if (hasSignal == (active.Length > 0)) return false;
+                if (!hasSignal)
+                {
+                    foreach (var output in active)
+                        output.Buffer.FlushLiveTail();
+                    UpdateOutputs([]);
+                }
+            }
+
+            if (outputs.Count > 0)
+            {
+                CloseOutputs();
+                Warnings.Clear();
+            }
+            else
+            {
+                StartOutputs();
+            }
+            return true;
+        }
+
         if (liveInput == null) return false;
         float previousGain = sourceGain;
         RefreshSourceGain();
@@ -377,6 +566,23 @@ internal sealed class AudioSession : IDisposable
 
     private void UpdateOutputs(Output[] remaining)
     {
+        if (multiBus != null)
+        {
+            int frames = Math.Max(64, source.Format.SampleRate / 100);
+            multiMixed = remaining.Length == 0
+                ? null
+                : Enumerable.Range(0, remaining.Length).Select(_ => new float[frames * 2]).ToArray();
+            if (remaining.Length > 0)
+            {
+                multiBus.UpdateLayout(
+                    remaining.Select(output => layout[output.Device.Id]).ToArray(),
+                    latestPlacements,
+                    positionEffectEnabled);
+            }
+            active = remaining;
+            return;
+        }
+
         pipeline = remaining.Length == 0 ? null : new RenderPipeline(source, remaining, expand, mode,
             remaining.Select(output => layout[output.Device.Id]).ToArray(), position);
         active = remaining;
@@ -384,6 +590,17 @@ internal sealed class AudioSession : IDisposable
 
     private void StartSource()
     {
+        if (multiBus != null)
+        {
+            pumpThread = new Thread(RunMultiSourcePump)
+            {
+                IsBackground = true,
+                Name = "Monitor Surround MultiSource Pump"
+            };
+            pumpThread.Start();
+            return;
+        }
+
         if (capture != null)
         {
             capture.DataAvailable += (_, args) =>
@@ -408,6 +625,56 @@ internal sealed class AudioSession : IDisposable
         else
         {
             reader = Task.Run(ReadFile);
+        }
+    }
+
+    private void RunMultiSourcePump()
+    {
+        int frames = Math.Max(64, source.Format.SampleRate / 100);
+        double tickSeconds = (double)frames / source.Format.SampleRate;
+        long tickDelta = (long)Math.Round(tickSeconds * Stopwatch.Frequency);
+        bool timerPrecision = timeBeginPeriod(1) == 0;
+        try
+        {
+            long nextTick = Stopwatch.GetTimestamp() + tickDelta;
+            while (!cancel.IsCancellationRequested)
+            {
+                long now = Stopwatch.GetTimestamp();
+                lock (captureGate)
+                {
+                    var current = active;
+                    var buffers = multiMixed;
+                    if (current.Length > 0 && buffers != null && buffers.Length == current.Length)
+                    {
+                        multiBus!.MixBlock(frames, buffers, now);
+                        for (int output = 0; output < current.Length; output++)
+                            current[output].Buffer.Add(buffers[output].AsSpan(0, frames * 2));
+                    }
+                }
+
+                long after = Stopwatch.GetTimestamp();
+                double remainingMs = Stopwatch.GetElapsedTime(after, nextTick).TotalMilliseconds;
+                if (remainingMs > 1.5)
+                {
+                    cancel.Token.WaitHandle.WaitOne((int)remainingMs);
+                    nextTick += tickDelta;
+                }
+                else
+                {
+                    nextTick = remainingMs < -30 ? after + tickDelta : nextTick + tickDelta;
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            context.Post(_ =>
+            {
+                if (!disposed) StatusChanged?.Invoke(this, error.Message, true);
+            }, null);
+        }
+        finally
+        {
+            if (timerPrecision) timeEndPeriod(1);
         }
     }
 
@@ -447,8 +714,12 @@ internal sealed class AudioSession : IDisposable
     {
         if (disposed || !outputs.Contains(output)) return;
         output.Buffer.Abandon();
-        var remaining = active.Where(candidate => candidate != output).ToArray();
-        UpdateOutputs(remaining);
+        Output[] remaining;
+        lock (captureGate)
+        {
+            remaining = active.Where(candidate => candidate != output).ToArray();
+            UpdateOutputs(remaining);
+        }
         if (error != null || remaining.Length == 0)
         {
             var message = error == null ? L.PlaybackCompleted : $"{output.Device.Label} · {error.Message}";
@@ -461,6 +732,17 @@ internal sealed class AudioSession : IDisposable
         if (disposed) return;
         disposed = true;
         cancel.Cancel();
+        pumpThread?.Join(1500);
+
+        ProcessLoopbackCapture[] captures;
+        lock (processGate)
+        {
+            captures = processCaptures.Values.ToArray();
+            processCaptures.Clear();
+        }
+        foreach (var item in captures)
+            item.Dispose();
+
         capture?.Dispose();
         inputDevice?.Dispose();
         reader?.GetAwaiter().GetResult();
@@ -468,6 +750,12 @@ internal sealed class AudioSession : IDisposable
         (file as IDisposable)?.Dispose();
         cancel.Dispose();
     }
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    private static extern uint timeBeginPeriod(uint period);
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    private static extern uint timeEndPeriod(uint period);
 
     private sealed class TestTone(PlaybackTest test) : IWaveProvider
     {

@@ -8,6 +8,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-3, 3, 2, -2, 0.1, 200);
 const renderer = createRenderer();
 const screens = new Map();
+const sourcesMap = new Map();
 const ray = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const floorY = -0.8;
@@ -98,14 +99,6 @@ const languages = {
 };
 let words = languages.ko;
 const listenerLabel = label('listener', words.listener);
-const source = new THREE.Group();
-scene.add(source);
-mesh(source, new THREE.SphereGeometry(0.07, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffbe65 }), vector());
-ring(source, 0.14, 0.008, 0xffbf61, vector());
-const sourceLabel = label('source', '♪');
-const sourceText = label('source-text', words.source);
-sourceLabel.dataset.index = sourceText.dataset.index = '0';
 
 function lines(color, opacity) {
     const geometry = new THREE.BufferGeometry();
@@ -117,9 +110,38 @@ function lines(color, opacity) {
 }
 
 const spokes = lines(0x70c2cb, 0.38);
-const sourceLine = lines(0xffbe65, 0.78);
 const facing = new THREE.ArrowHelper(vector(0, 0, 1), vector(), 0.42, 0x88fff0, 0.1, 0.09);
 scene.add(facing);
+
+function createSourceEntry(item) {
+    const color = item.color || '#ffc777';
+    const group = new THREE.Group();
+    group.userData.sourceId = item.id;
+    scene.add(group);
+    const sphereMat = new THREE.MeshBasicMaterial({ color });
+    const sphere = mesh(group, new THREE.SphereGeometry(0.07, 24, 16), sphereMat, vector());
+    const ringMat = new THREE.MeshBasicMaterial({ color });
+    const hoop = mesh(group, new THREE.TorusGeometry(0.14, 0.008, 8, 96), ringMat, vector());
+    hoop.rotation.x = Math.PI / 2;
+    const line = lines(color, 0.78);
+    const badge = label('source', '♪');
+    const text = label('source-text', item.name || words.source);
+    badge.dataset.sourceId = text.dataset.sourceId = item.id;
+    return { group, sphere, sphereMat, hoop, ringMat, line, badge, text, item, truePos: vector(), visPos: vector() };
+}
+
+function disposeSourceEntry(entry) {
+    entry.badge.remove();
+    entry.text.remove();
+    entry.group.traverse(node => {
+        node.geometry?.dispose();
+        node.material?.dispose();
+    });
+    entry.line.geometry?.dispose();
+    entry.line.material?.dispose();
+    scene.remove(entry.group);
+    scene.remove(entry.line);
+}
 
 function setLines(object, points) {
     const position = object.geometry.getAttribute('position');
@@ -240,9 +262,6 @@ function updateDisplay(item) {
 
 function updateState(next) {
     state = next;
-    source.position.fromArray(state.music);
-    sourceLabel.classList.toggle('selected', state.selected === 0);
-    sourceLine.material.opacity = state.effect ? 0.85 : 0.45;
     for (const [index, model] of screens) {
         if (state.speakers.some(item => item.index === index)) continue;
         for (const tag of model.tags) tag.remove();
@@ -260,8 +279,61 @@ function updateState(next) {
     }
     if (points.length) setLines(spokes, points);
     spokes.visible = points.length > 0;
-    const p = source.position;
-    setLines(sourceLine, [vector(), p, p, vector(p.x, floorY, p.z)]);
+
+    const sourceList = Array.isArray(state.sources) && state.sources.length
+        ? state.sources
+        : [{ id: 'default', name: words.source, position: state.music, displayIndex: null, autoTracked: false, active: true, color: '#ffc777' }];
+
+    for (const [id, entry] of sourcesMap) {
+        if (sourceList.some(item => item.id === id)) continue;
+        disposeSourceEntry(entry);
+        sourcesMap.delete(id);
+    }
+
+    const anchoredGroups = new Map();
+    for (const item of sourceList) {
+        if (item.autoTracked && item.displayIndex != null && screens.has(item.displayIndex)) {
+            if (!anchoredGroups.has(item.displayIndex)) anchoredGroups.set(item.displayIndex, []);
+            anchoredGroups.get(item.displayIndex).push(item);
+        }
+    }
+
+    for (const item of sourceList) {
+        if (!sourcesMap.has(item.id)) sourcesMap.set(item.id, createSourceEntry(item));
+        const entry = sourcesMap.get(item.id);
+        entry.item = item;
+        entry.truePos.fromArray(item.position);
+        const visPos = entry.truePos.clone();
+        if (item.autoTracked && item.displayIndex != null && screens.has(item.displayIndex)) {
+            const group = anchoredGroups.get(item.displayIndex);
+            const slot = group.indexOf(item);
+            const lateral = group.length > 1 ? (slot - (group.length - 1) / 2) * 0.22 : 0;
+            const dispRoot = screens.get(item.displayIndex).root;
+            visPos.add(vector(lateral, 0, 0.11).applyQuaternion(dispRoot.quaternion));
+        }
+        entry.visPos.copy(visPos);
+        entry.group.position.copy(visPos);
+
+        const color = item.color || '#ffc777';
+        entry.sphereMat.color.set(color);
+        entry.ringMat.color.set(color);
+        entry.line.material.color.set(color);
+        entry.line.material.opacity = state.effect && item.active ? 0.85 : 0.38;
+        setLines(entry.line, [vector(), visPos, visPos, vector(visPos.x, floorY, visPos.z)]);
+
+        const isSelected = state.selected === 0 && state.selectedSource === item.id;
+        entry.badge.style.background = color;
+        entry.badge.style.boxShadow = `0 0 16px ${color}70`;
+        entry.badge.classList.toggle('selected', isSelected);
+        entry.badge.classList.toggle('idle', !item.active);
+        entry.text.style.color = color;
+        entry.text.classList.toggle('idle', !item.active);
+        entry.text.textContent = item.id === 'default'
+            ? words.source
+            : item.autoTracked && item.displayIndex != null
+                ? `${item.name} · #${item.displayIndex}`
+                : item.name;
+    }
     schedule();
 }
 
@@ -288,7 +360,8 @@ function updateCamera() {
         };
         include(vector());
         include(vector(0, floorY, 0.36));
-        include(source.position);
+        for (const entry of sourcesMap.values())
+            include(entry.group.position);
         for (const model of screens.values()) {
             for (const side of [-1, 1]) {
                 for (const height of [model.top, -model.top - 0.14])
@@ -327,8 +400,10 @@ function render() {
     if (!state || !innerWidth || !innerHeight) return;
     updateCamera();
     const occupied = [];
-    const sourcePoint = place(sourceLabel, source.position);
-    occupied.push({ ...sourcePoint, w: 17, h: 17 });
+    for (const entry of sourcesMap.values()) {
+        const sourcePoint = place(entry.badge, entry.group.position);
+        occupied.push({ ...sourcePoint, w: 17, h: 17 });
+    }
     const listenerPoint = place(listenerLabel, vector(), 0, 29);
     occupied.push({ x: listenerPoint.x, y: listenerPoint.y - 19, w: 28, h: 30 });
     for (const item of state.speakers) {
@@ -360,9 +435,11 @@ function render() {
         const side = model.halfWidth * scale + 36;
         badge(model.title, top, 26, [[0, -15], [-side, 0], [side, 0], [0, -36], [0, 10], [-side, 20], [side, 20]]);
     }
-    const halfText = Math.max(14, Math.ceil(sourceText.offsetWidth / 2));
-    const labelOffset = 26 + halfText;
-    badge(sourceText, source.position, halfText, [[labelOffset, 0], [-labelOffset, 0], [0, -30], [0, 30]]);
+    for (const entry of sourcesMap.values()) {
+        const halfText = Math.max(14, Math.ceil(entry.text.offsetWidth / 2));
+        const labelOffset = 26 + halfText;
+        badge(entry.text, entry.group.position, halfText, [[labelOffset, 0], [-labelOffset, 0], [0, -30], [0, 30]]);
+    }
     renderer.render(scene, camera);
 }
 
@@ -382,40 +459,62 @@ function pointRay(event) {
 }
 
 function hit(event) {
+    const sourceTag = event.target.closest('[data-source-id]');
+    if (sourceTag) return { kind: 'source', id: sourceTag.dataset.sourceId };
     const tag = event.target.closest('[data-index]');
-    if (tag) return Number(tag.dataset.index);
+    if (tag) return { kind: 'speaker', index: Number(tag.dataset.index) };
     pointRay(event);
-    const hits = ray.intersectObjects([source, ...Array.from(screens.values(), s => s.root)]);
-    if (!hits.length) return -1;
+    const objects = [
+        ...Array.from(sourcesMap.values(), s => s.group),
+        ...Array.from(screens.values(), s => s.root)
+    ];
+    const hits = ray.intersectObjects(objects);
+    if (!hits.length) return null;
     let node = hits[0].object;
     while (node.parent !== scene) node = node.parent;
-    return node === source ? 0 : node.userData.index;
+    if (node.userData.sourceId != null) return { kind: 'source', id: node.userData.sourceId };
+    return { kind: 'speaker', index: node.userData.index };
 }
 
 window.addEventListener('pointerdown', event => {
     if (!state || gesture || (event.button !== 0 && event.button !== 2)) return;
-    let index = hit(event);
-    const panel = event.button === 2 ? state.speakers.find(item => item.index === index)?.panel : null;
-    if (event.button === 2 && !panel) index = -1;
-    const start = { x: event.clientX, y: event.clientY, yaw, pitch, index, pointerId: event.pointerId };
-    if (index >= 0) {
+    let target = hit(event);
+    const panel = event.button === 2 && target?.kind === 'speaker'
+        ? state.speakers.find(item => item.index === target.index)?.panel
+        : null;
+    if (event.button === 2 && !panel) target = null;
+    const start = { x: event.clientX, y: event.clientY, yaw, pitch, pointerId: event.pointerId };
+    if (target?.kind === 'source') {
+        const entry = sourcesMap.get(target.id);
+        post('selectSource', { sourceId: target.id });
+        start.sourceId = target.id;
+        start.position = entry.truePos.clone();
+        const normal = view === 2 ? vector(0, 0, 1) : vector(0, 1, 0);
+        start.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, entry.group.position.clone());
+        start.intersection = pointRay(event).intersectPlane(start.plane, vector());
+        start.vertical = event.shiftKey;
+    } else if (target?.kind === 'speaker') {
+        const index = target.index;
         post('select', { index });
+        start.index = index;
         if (panel) start.panelYaw = panel.Yaw;
-        start.position = (index === 0 ? source : screens.get(index).root).position.clone();
+        start.position = screens.get(index).root.position.clone();
         const normal = view === 2 ? vector(0, 0, 1) : vector(0, 1, 0);
         start.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, start.position);
         start.intersection = pointRay(event).intersectPlane(start.plane, vector());
         start.vertical = event.shiftKey;
+    } else {
+        start.orbit = true;
     }
     gesture = start;
     document.body.setPointerCapture(event.pointerId);
-    document.body.style.cursor = index === -1 ? 'grabbing' : panel ? 'ew-resize' : start.vertical ? 'ns-resize' : 'move';
+    document.body.style.cursor = start.orbit ? 'grabbing' : panel ? 'ew-resize' : start.vertical ? 'ns-resize' : 'move';
 });
 
 window.addEventListener('pointermove', event => {
     if (!state) return;
     if (!gesture) {
-        document.body.style.cursor = hit(event) === -1 ? 'grab' : 'pointer';
+        document.body.style.cursor = hit(event) == null ? 'grab' : 'pointer';
         return;
     }
     if (gesture.pointerId !== event.pointerId) return;
@@ -425,7 +524,7 @@ window.addEventListener('pointermove', event => {
         post('turn', { index: gesture.index, angle: gesture.panelYaw + dx });
         return;
     }
-    if (gesture.index === -1) {
+    if (gesture.orbit) {
         if (view !== 0) post('orbit');
         view = 0;
         yaw = gesture.yaw - dx * 0.012;
@@ -441,7 +540,10 @@ window.addEventListener('pointermove', event => {
         if (!point || !gesture.intersection) return;
         position.add(point.sub(gesture.intersection));
     }
-    post('move', { index: gesture.index, point: position.toArray() });
+    if (gesture.sourceId != null)
+        post('moveSource', { sourceId: gesture.sourceId, point: position.toArray() });
+    else
+        post('move', { index: gesture.index, point: position.toArray() });
 });
 
 function release() {
@@ -467,7 +569,6 @@ window.chrome.webview.addEventListener('message', event => {
         words = languages[code];
         document.title = 'Monitor Surround · ' + words.room;
         listenerLabel.textContent = words.listener;
-        sourceText.textContent = words.source;
         if (state) updateState(state);
     }
     else if ('view' in event.data) setView(event.data.view);

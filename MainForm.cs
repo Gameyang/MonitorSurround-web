@@ -21,10 +21,12 @@ internal sealed class MainForm : Form
     internal static readonly Color Muted = Color.FromArgb(169, 187, 210);
     internal static readonly Color Accent = Color.FromArgb(119, 237, 209);
     private static readonly Color Warning = Color.FromArgb(255, 190, 125);
+    private static readonly string[] SourceColors = ["#ffc777", "#ff8e72", "#f7d060", "#ff9ecd", "#a9e34b", "#ffa94d"];
     private readonly ComboBox mode = MakeCombo(L.T("입력 방식", "Input", "入力方法", "输入方式"));
     private readonly ComboBox outputMode = MakeCombo(L.T("출력 방식", "Output", "出力方法", "输出方式"));
     private readonly ComboBox capture = MakeCombo(L.T("소리를 받을 장치", "Audio input device", "入力デバイス", "音频输入设备"));
     private readonly CheckBox expand = new() { Text = L.T("스테레오 서라운드 확장", "Expand stereo", "ステレオを拡張", "扩展立体声"), AutoSize = true, Margin = new(0, 9, 12, 0) };
+    private readonly CheckBox appTracking = new() { Text = L.T("앱별 화면 위치 추적", "Track apps by display", "アプリ別の画面位置追従", "按屏幕追踪应用声源"), AutoSize = true, Margin = new(0, 9, 12, 0) };
     private readonly CheckBox raw = new() { Text = L.T("RAW · 효과 우회", "RAW · Bypass effects", "RAW · 効果を無効化", "RAW · 绕过音效"), AutoSize = true, Margin = new(0, 9, 12, 0) };
     private readonly CheckBox compensateSource = new() { Text = L.T("원본 볼륨 보정", "Match source level", "原音の音量補正", "补偿原始音量"), AutoSize = true, Margin = new(0, 9, 12, 0) };
     private readonly NumericUpDown latency = new() { Minimum = 30, Maximum = 200, Value = 65, Width = 60, BackColor = Surface, ForeColor = Foreground, Margin = new(0, 6, 0, 0), AccessibleName = L.T("버퍼 밀리초", "Buffer in milliseconds", "バッファー（ミリ秒）", "缓冲（毫秒）") };
@@ -49,6 +51,7 @@ internal sealed class MainForm : Form
     private readonly Button editPanel = Button(L.T("화면 설정", "Display", "画面設定", "屏幕设置"));
     private DisplayPanel?[] panels = [];
     private DisplayInfo?[] physical = [];
+    private DisplayInfo[] allDisplays = [];
     private bool editingPanel;
     private readonly CheckBox effect = new() { Text = L.T("위치 효과", "Position effect", "位置効果", "位置效果"), AutoSize = true, Margin = new(6, 8, 18, 0) };
     private readonly Button orbit = Button(L.T("입체", "3D", "立体", "立体"));
@@ -74,12 +77,18 @@ internal sealed class MainForm : Form
     private readonly Label positionHint = TextLabel("", Muted);
     private SoundPosition music;
     private int selected;
+    private string? selectedSourceId = "default";
     private bool testing;
     private readonly System.Windows.Forms.Timer meterTimer = new() { Interval = 80 };
     private readonly Profile profile;
     private Endpoint[] devices = [];
     private Endpoint? windowsDefault;
     private AudioSession? audio;
+    private AppDisplayTracker? appTracker;
+    private TrackedApp[] trackedApps = [];
+    private readonly Dictionary<string, SoundPosition> manualSourceOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private long lastAppPoll;
+    private bool pollingApps;
     private string? activeMirrorInput;
     private long lastDefaultCheck;
     private bool selectedSimultaneous;
@@ -134,9 +143,18 @@ internal sealed class MainForm : Form
         outputMode.SelectedIndex = SelectedInput == InputMode.DefaultMirror || selectedSimultaneous ? 1 : 0;
         file.Text = profile.WavPath ?? "";
         expand.Checked = profile.Expand;
+        appTracking.Checked = profile.AppDisplayTracking && ProcessLoopbackCapture.IsSupported;
         raw.Checked = profile.Raw;
         compensateSource.Checked = profile.CompensateSource;
         latency.Value = Math.Clamp(profile.Latency, 30, 200);
+
+        appTracking.CheckedChanged += (_, _) =>
+        {
+            if (refreshing) return;
+            if (appTracking.Checked) effect.Checked = true;
+            UpdateControls();
+            UpdateRoom();
+        };
 
         mode.SelectedIndexChanged += (_, _) => Try(() =>
         {
@@ -174,8 +192,10 @@ internal sealed class MainForm : Form
         simultaneousTest.Click += (_, _) => Try(() => Play(PlaybackTest.Simultaneous));
         meterTimer.Tick += (_, _) => UpdateMeters();
         plot.ItemSelected += SelectItem;
+        plot.SourceSelected += SelectSource;
         plot.RendererFailed += message => ShowStatus(message, true);
         plot.Moved += MoveItem;
+        plot.SourceMoved += MoveSource;
         plot.Turned += TurnPanel;
         turnSlider.Changed += value => TurnPanel((decimal)Math.Round(value));
         turnDegrees.ValueChanged += (_, _) =>
@@ -187,7 +207,11 @@ internal sealed class MainForm : Form
         {
             if (selected > 0) TurnPanel(ReadRows()[selected - 1].Setup.FacingYaw);
         };
-        coordinates.Moved += MoveItem;
+        coordinates.Moved += point =>
+        {
+            if (selected == 0 && selectedSourceId != null) MoveSource(selectedSourceId, point);
+            else MoveItem(point);
+        };
         editPanel.Click += (_, _) =>
         {
             editingPanel = !editingPanel;
@@ -211,8 +235,19 @@ internal sealed class MainForm : Form
         topView.Click += (_, _) => plot.SetView(RoomView.Top);
         frontView.Click += (_, _) => plot.SetView(RoomView.Front);
         plot.SetView(RoomView.Orbit);
-        selectMusic.Click += (_, _) => SelectItem(0);
-        resetPosition.Click += (_, _) => MoveItem(selected == 0 ? SoundPosition.Default.Center : DefaultSetup(selected - 1).Center);
+        selectMusic.Click += (_, _) => SelectSource(trackedApps.FirstOrDefault()?.Id ?? "default");
+        resetPosition.Click += (_, _) =>
+        {
+            if (selected == 0 && selectedSourceId != null &&
+                !string.Equals(selectedSourceId, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                manualSourceOverrides.Remove(selectedSourceId);
+                UpdateRoom(apply: true);
+                return;
+            }
+            if (selected == 0) MoveSource("default", SoundPosition.Default.Center);
+            else MoveItem(DefaultSetup(selected - 1).Center);
+        };
         effect.CheckedChanged += (_, _) =>
         {
             if (!refreshing) UpdateRoom(apply: true);
@@ -239,6 +274,7 @@ internal sealed class MainForm : Form
         FormClosed += (_, _) =>
         {
             meterTimer.Dispose();
+            appTracker?.Dispose();
             audio?.Dispose();
         };
     }
@@ -384,7 +420,7 @@ internal sealed class MainForm : Form
         footer.RowStyles.Add(new(SizeType.Percent, 100));
         outputMode.Dock = DockStyle.None;
         outputMode.Width = 165;
-        footer.Controls.Add(Row(TextLabel(L.T("출력 방식", "Output", "出力方法", "输出方式"), Muted), outputMode, expand, raw, compensateSource,
+        footer.Controls.Add(Row(TextLabel(L.T("출력 방식", "Output", "出力方法", "输出方式"), Muted), outputMode, expand, appTracking, raw, compensateSource,
             TextLabel(L.T("버퍼 ms", "Buffer ms", "バッファー ms", "缓冲 ms"), Muted), latency), 0, 0);
         footer.Controls.Add(Row(start, stop), 1, 0);
         status.AutoEllipsis = true;
@@ -499,9 +535,9 @@ internal sealed class MainForm : Form
 
     private void RefreshPanelInfo()
     {
-        var displays = DisplayDiscovery.Discover();
+        allDisplays = DisplayDiscovery.Discover();
         physical = devices.Select(device => device.Display
-            ? DisplayDiscovery.MatchAudioEndpoint(device.Id, displays) : null).ToArray();
+            ? DisplayDiscovery.MatchAudioEndpoint(device.Id, allDisplays) : null).ToArray();
     }
 
     private void TurnPanel(decimal degrees)
@@ -600,16 +636,58 @@ internal sealed class MainForm : Form
 
     private void SelectItem(int index)
     {
-        if (selected == index || refreshing || !grid.EndEdit()) return;
+        if (index == 0)
+        {
+            SelectSource(selectedSourceId ?? trackedApps.FirstOrDefault()?.Id ?? "default");
+            return;
+        }
+        if ((selected == index && selectedSourceId == null) || refreshing || !grid.EndEdit()) return;
         selected = index;
-        if (selected == 0 || panels[selected - 1] == null) editingPanel = false;
-        if (index == 0) grid.CurrentCell = null;
-        else if (grid.CurrentRow?.Index != index - 1) grid.CurrentCell = grid.Rows[index - 1].Cells[2];
+        selectedSourceId = null;
+        if (panels[selected - 1] == null) editingPanel = false;
+        if (grid.CurrentRow?.Index != index - 1) grid.CurrentCell = grid.Rows[index - 1].Cells[2];
         UpdateRoom();
         singleTest.Enabled = audio == null && index != 0;
     }
 
+    private void SelectSource(string sourceId)
+    {
+        if ((selected == 0 && string.Equals(selectedSourceId, sourceId, StringComparison.OrdinalIgnoreCase)) ||
+            refreshing || !grid.EndEdit())
+            return;
+        selected = 0;
+        selectedSourceId = sourceId;
+        editingPanel = false;
+        grid.CurrentCell = null;
+        UpdateRoom();
+        singleTest.Enabled = false;
+    }
+
     private void MoveItem(Vector3 point)
+    {
+        if (selected == 0)
+        {
+            MoveSource(selectedSourceId ?? "default", point);
+            return;
+        }
+        if (testing || !grid.EndEdit()) return;
+        decimal Metres(float value) => Math.Round((decimal)Math.Clamp(value, -20, 20), 2);
+        var position = new SoundPosition(Metres(point.X), Metres(point.Y), Metres(point.Z));
+        refreshing = true;
+        try
+        {
+            var row = grid.Rows[selected - 1];
+            row.Cells[3].Value = position.X;
+            row.Cells[4].Value = position.Y;
+            row.Cells[5].Value = position.Z;
+            if (row.Cells[0].Value is true && !IsOriginal(devices[selected - 1]))
+                effect.Checked = true;
+        }
+        finally { refreshing = false; }
+        UpdateRoom(apply: true);
+    }
+
+    private void MoveSource(string sourceId, Vector3 point)
     {
         if (testing || !grid.EndEdit()) return;
         decimal Metres(float value) => Math.Round((decimal)Math.Clamp(value, -20, 20), 2);
@@ -617,23 +695,76 @@ internal sealed class MainForm : Form
         refreshing = true;
         try
         {
-            if (selected == 0)
-            {
+            if (string.Equals(sourceId, "default", StringComparison.OrdinalIgnoreCase))
                 music = position;
-                effect.Checked = true;
-            }
             else
-            {
-                var row = grid.Rows[selected - 1];
-                row.Cells[3].Value = position.X;
-                row.Cells[4].Value = position.Y;
-                row.Cells[5].Value = position.Z;
-                if (row.Cells[0].Value is true && !IsOriginal(devices[selected - 1]))
-                    effect.Checked = true;
-            }
+                manualSourceOverrides[sourceId] = position;
+            effect.Checked = true;
         }
         finally { refreshing = false; }
         UpdateRoom(apply: true);
+    }
+
+    private static Color ParseSourceColor(string? html)
+    {
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            try { return ColorTranslator.FromHtml(html); }
+            catch (Exception) { }
+        }
+        return LayoutPlot.MusicColor;
+    }
+
+    private RoomSource[] BuildRoomSources(RoomSpeaker[] layout, out Dictionary<string, SourcePlacement?> placements)
+    {
+        placements = new Dictionary<string, SourcePlacement?>(StringComparer.OrdinalIgnoreCase);
+        if (audio is { IsAppTracking: true } && trackedApps.Length > 0)
+        {
+            var candidates = layout.Select((item, index) =>
+                new DisplayMatchCandidate(item.Setup.Id, devices[index].Label, devices[index].Display, item.Setup.Enabled, physical[index]))
+                .ToArray();
+            var list = new RoomSource[trackedApps.Length];
+            for (int i = 0; i < trackedApps.Length; i++)
+            {
+                var app = trackedApps[i];
+                string color = SourceColors[(int)(app.RootPid % (uint)SourceColors.Length)];
+                int displayIdx = DisplayDiscovery.MatchGdiDisplay(app.GdiDeviceName, candidates, allDisplays);
+
+                SoundPosition pos;
+                bool autoTracked;
+                bool orient;
+                SpeakerSetup? anchor = null;
+
+                if (manualSourceOverrides.TryGetValue(app.Id, out var manualPos))
+                {
+                    pos = manualPos;
+                    autoTracked = false;
+                    orient = true;
+                }
+                else if (displayIdx >= 0)
+                {
+                    anchor = layout[displayIdx].Setup;
+                    pos = new SoundPosition(anchor.X, anchor.Y, anchor.Z);
+                    autoTracked = true;
+                    orient = true;
+                }
+                else
+                {
+                    pos = music;
+                    autoTracked = false;
+                    orient = false;
+                }
+
+                bool active = app.Peak >= 0.0001f && !app.Muted;
+                list[i] = new RoomSource(app.Id, app.Name, pos, displayIdx >= 0 ? displayIdx + 1 : null, autoTracked, active, color);
+                placements[app.Id] = effect.Checked ? new SourcePlacement(pos, orient, anchor) : null;
+            }
+            return list;
+        }
+
+        string defaultName = L.T("음원", "Source", "音源", "声源");
+        placements["default"] = effect.Checked ? new SourcePlacement(music) : null;
+        return [new RoomSource("default", defaultName, music, null, false, true, "#ffc777")];
     }
 
     private bool IsOriginal(Endpoint device) =>
@@ -644,10 +775,21 @@ internal sealed class MainForm : Form
         if (refreshing) return;
         var rows = ReadRows();
         var layout = rows.Select((row, index) => new RoomSpeaker(index + 1, row.Setup, IsOriginal(row.Device))).ToArray();
-        if (apply) audio?.UpdateLayout(rows.Select(row => row.Setup).ToArray(), effect.Checked ? music : null);
+        var sources = BuildRoomSources(layout, out var placements);
+        if (selected == 0 && !sources.Any(s => string.Equals(s.Id, selectedSourceId, StringComparison.OrdinalIgnoreCase)))
+            selectedSourceId = sources[0].Id;
+
+        if (apply)
+        {
+            audio?.UpdateLayout(rows.Select(row => row.Setup).ToArray(), effect.Checked ? music : null, placements);
+        }
         plot.ShowLayout(layout.Where(item => item.Setup.Enabled || item.Original || item.Index == selected).ToArray(),
-            music, selected, effect.Checked);
+            sources, selected, selected == 0 ? selectedSourceId : null, effect.Checked);
+
         var speaker = selected == 0 ? null : layout[selected - 1];
+        var activeSource = selected == 0
+            ? sources.FirstOrDefault(s => string.Equals(s.Id, selectedSourceId, StringComparison.OrdinalIgnoreCase)) ?? sources[0]
+            : null;
         var panel = speaker?.Setup.Panel;
         turnLabel.Text = panel == null ? L.T("모니터 선택", "Select a display", "画面を選択", "选择显示器") : L.F("#{0} 좌우 회전 °", "#{0} Yaw °", "#{0} 左右回転 °", "#{0} 水平旋转 °", selected);
         turnLabel.ForeColor = panel == null ? Muted : Foreground;
@@ -661,17 +803,29 @@ internal sealed class MainForm : Form
         panelEditor.Visible = editingPanel && panel != null;
         coordinates.Visible = !editingPanel || panel == null;
         resetPosition.Visible = coordinates.Visible;
-        selectedName.Text = speaker == null ? L.T("음원 위치", "Source", "音源位置", "声源位置") : L.F("스피커 #{0}", "Speaker #{0}", "スピーカー #{0}", "扬声器 #{0}", selected);
-        selectedName.ForeColor = speaker == null ? LayoutPlot.MusicColor : speaker.Original ? LayoutPlot.OriginalColor : Accent;
+        selectedName.Text = speaker == null
+            ? (!string.Equals(activeSource!.Id, "default", StringComparison.OrdinalIgnoreCase)
+                ? activeSource.Name
+                : L.T("음원 위치", "Source", "音源位置", "声源位置"))
+            : L.F("스피커 #{0}", "Speaker #{0}", "スピーカー #{0}", "扬声器 #{0}", selected);
+        selectedName.ForeColor = speaker == null
+            ? ParseSourceColor(activeSource!.Color)
+            : speaker.Original ? LayoutPlot.OriginalColor : Accent;
         if (panel != null && editingPanel) panelEditor.Display(panel);
         positionHint.Text = panel != null && editingPanel ? PanelSummary(panel)
             : speaker?.Original == true ? L.T("Windows 직접 출력 · 위치만 저장 (m)", "Windows output · Position only (m)", "Windows の直接出力 · 位置のみ保存 (m)", "Windows 直接输出 · 仅保存位置 (m)")
             : speaker?.Setup.Enabled == false ? L.T("사용이 꺼진 장치 · 위치만 저장 (m)", "Disabled · Position only (m)", "無効なデバイス · 位置のみ保存 (m)", "设备已禁用 · 仅保存位置 (m)")
+            : speaker == null && !string.Equals(activeSource!.Id, "default", StringComparison.OrdinalIgnoreCase) ? (
+                activeSource.AutoTracked && activeSource.DisplayIndex is int displayIdx
+                    ? L.F("모니터 #{0} 화면 위치 자동 추적 (m)", "Tracking display #{0} (m)", "モニター #{0} の位置を自動追従 (m)", "自动追踪显示器 #{0} 位置 (m)", displayIdx)
+                    : manualSourceOverrides.ContainsKey(activeSource.Id)
+                        ? L.T("수동 지정 위치 (m)   ·   위치 초기화로 자동 추적 복귀", "Manual position (m) · Reset to resume tracking", "手動位置 (m) · リセットで自動追従に戻す", "手动位置 (m) · 重置以恢复自动追踪")
+                        : L.T("창 없음 · 기본 음원 위치 사용 (m)", "No window · Using default source position (m)", "ウィンドウなし · 既定の音源位置を使用 (m)", "无窗口 · 使用默认声源位置 (m)"))
             : speaker == null ? L.T("음원 거리·좌표 (m)   ·   모니터 선택 → 화면 설정", "Source position (m) · Select a monitor → Display", "音源位置 (m) · モニターを選択 → 画面設定", "声源位置 (m) · 选择显示器 → 屏幕设置")
             : effect.Checked ? L.T("청취 위치 기준 (m)   ·   오른쪽, 앞, 위가 + 방향", "From listener (m) · Positive axes point right, forward, up", "聴取位置基準 (m) · 右、前、上が正方向", "以听者为中心 (m) · 右、前、上为正方向")
             : L.T("이동하면 위치 효과가 켜집니다. 단위는 m입니다.", "Move to enable the position effect. Units in meters.", "移動すると位置効果が有効になります。単位は m です。", "移动即可启用位置效果。单位为米。");
         selectMusic.Visible = selected != 0;
-        coordinates.Display(speaker?.Setup.Center ?? music.Center, selectedName.ForeColor);
+        coordinates.Display(speaker?.Setup.Center ?? activeSource!.Position.Center, selectedName.ForeColor);
         int count = layout.Count(item => item.Setup.Enabled && !item.Original);
         string targets = SelectedInput == InputMode.DefaultMirror ? L.F("추가 출력 {0}개", "Extra outputs: {0}", "追加出力 {0} 台", "附加输出 {0} 个", count) : L.F("출력 {0}개", "Outputs: {0}", "出力 {0} 台", "输出 {0} 个", count);
         summary.Text = L.F("{0}    ·    폭 m  /  지연 ms  /  레벨 dBFS", "{0}   ·   Width m  /  Delay ms  /  Level dBFS", "{0}   ·   幅 m  /  遅延 ms  /  レベル dBFS", "{0}   ·   宽度 m  /  延迟 ms  /  电平 dBFS", targets);
@@ -711,6 +865,8 @@ internal sealed class MainForm : Form
         compensateSource.Enabled = !playing;
         expand.Visible = !simultaneous && !mirror;
         expand.Enabled = !playing;
+        appTracking.Visible = SelectedInput == InputMode.SystemAudio;
+        appTracking.Enabled = !playing && ProcessLoopbackCapture.IsSupported;
         grid.Columns[0].ReadOnly = playing;
         for (int column = 6; column <= 8; column++) grid.Columns[column].ReadOnly = testing;
         refresh.Enabled = language.Enabled = !playing;
@@ -738,6 +894,7 @@ internal sealed class MainForm : Form
             bool overlap = input != null && rows.Any(row => row.Device.Id == input.Id && row.Setup.Enabled);
             hint.Text = input == null ? L.T("모니터 출력과 별개의 Windows 재생 장치를 선택하세요.", "Select a Windows playback device separate from the monitor outputs.", "モニター出力とは別の再生デバイスを選択してください。", "请选择独立于显示器输出的 Windows 播放设备。")
                 : overlap ? L.T("선택한 입력 장치가 출력 목록에도 있습니다. 해당 출력의 체크를 해제하세요.", "The input is also an output. Uncheck that output.", "入力デバイスが出力にも選択されています。出力のチェックを外してください。", "输入设备也被选作输出，请取消勾选该输出。")
+                : appTracking.Checked ? L.T("플레이어나 브라우저를 위 장치로 보내면 앱 창의 모니터 위치마다 음원이 분리됩니다.", "Send apps to the device above to track each window's monitor as a 3D source.", "プレーヤーやブラウザを上のデバイスに出力すると、画面位置ごとに音源を配置します。", "将播放器或浏览器输出到上方设备后，将按各应用所在屏幕追踪 3D 声源。")
                 : L.T("게임이나 플레이어의 Windows 출력을 위 장치로 지정하면 이 앱이 소리를 받습니다.", "In Windows, set the game or player to use the device above.", "Windows でゲームやプレーヤーの出力を上のデバイスに指定してください。", "请在 Windows 中将游戏或播放器的输出设为上方设备。");
         }
     }
@@ -763,10 +920,21 @@ internal sealed class MainForm : Form
         }
         var input = mirror ? windowsDefault : live ? capture.SelectedItem as Endpoint : null;
         if (live && input == null) throw new InvalidOperationException(L.T("소리를 받을 장치를 선택하세요.", "Select an input device.", "入力デバイスを選択してください。", "请选择输入设备。"));
+        bool trackApps = live && SelectedInput == InputMode.SystemAudio && appTracking.Checked && ProcessLoopbackCapture.IsSupported;
         audio = AudioSession.Start(input, isTest || live || string.IsNullOrWhiteSpace(file.Text) ? null : file.Text,
             speakers, (int)latency.Value, expand.Checked, simultaneous ? OutputMode.Simultaneous : OutputMode.Spatial,
             test, mirrorDefault: mirror, raw: endpointMix && raw.Checked, endpointMix: endpointMix,
-            compensateSource: mirror && compensateSource.Checked, position: effect.Checked ? music : null);
+            compensateSource: mirror && compensateSource.Checked, position: effect.Checked ? music : null,
+            appTracking: trackApps);
+        if (trackApps)
+        {
+            appTracker?.Dispose();
+            appTracker = new AppDisplayTracker(input!.Id);
+            trackedApps = [];
+            manualSourceOverrides.Clear();
+            lastAppPoll = 0;
+            pollingApps = false;
+        }
         testing = isTest;
         if (testing) UpdateRoom();
         activeMirrorInput = mirror ? input!.Id : null;
@@ -813,10 +981,18 @@ internal sealed class MainForm : Form
         meterTimer.Stop();
         var session = audio;
         audio = null;
+        var tracker = appTracker;
+        appTracker = null;
+        bool hadTrackedApps = trackedApps.Length > 0;
+        trackedApps = [];
+        manualSourceOverrides.Clear();
+        pollingApps = false;
+        if (selected == 0) selectedSourceId = "default";
         bool wasTesting = testing;
         testing = false;
-        if (wasTesting) UpdateRoom();
+        if (wasTesting || hadTrackedApps) UpdateRoom();
         activeMirrorInput = null;
+        tracker?.Dispose();
         session?.Dispose();
         UpdateMeters();
         UpdateControls();
@@ -834,6 +1010,19 @@ internal sealed class MainForm : Form
                     lastDefaultCheck = Environment.TickCount64;
                     if (FollowDefaultOutput()) return;
                 }
+                if (session.IsAppTracking && appTracker != null && !pollingApps &&
+                    (lastAppPoll == 0 || Environment.TickCount64 - lastAppPoll >= 320))
+                {
+                    pollingApps = true;
+                    lastAppPoll = Environment.TickCount64;
+                    var tracker = appTracker;
+                    Task.Run(() => tracker.Poll()).ContinueWith(task =>
+                    {
+                        if (IsDisposed || !IsHandleCreated) return;
+                        try { BeginInvoke(() => ApplyAppPoll(session, task)); }
+                        catch (InvalidOperationException) { }
+                    }, TaskScheduler.Default);
+                }
                 if (session.UpdateLiveOutputs()) ShowLiveStatus(session);
             }
             catch (Exception error)
@@ -850,6 +1039,45 @@ internal sealed class MainForm : Form
             string label = !testing && IsOriginal(endpoint) ? L.T("원본", "Main", "既定", "原始") : peak < 0.00001f ? "—" : $"{20 * MathF.Log10(peak):0}";
             if (!Equals(row.Cells[9].Value, label)) row.Cells[9].Value = label;
         }
+    }
+
+    private void ApplyAppPoll(AudioSession session, Task<TrackedApp[]> task)
+    {
+        pollingApps = false;
+        if (IsDisposed || audio != session || task.IsFaulted) return;
+        var next = task.Result;
+        bool changed = TrackedAppsChanged(trackedApps, next) || session.TrackedAppCount != next.Length;
+        trackedApps = next;
+
+        var rows = ReadRows();
+        var layout = rows.Select((row, index) => new RoomSpeaker(index + 1, row.Setup, IsOriginal(row.Device))).ToArray();
+        BuildRoomSources(layout, out var placements);
+        session.SyncTrackedApps(next, placements, effect.Checked);
+
+        if (changed)
+        {
+            UpdateRoom();
+            ShowLiveStatus(session);
+        }
+    }
+
+    private static bool TrackedAppsChanged(TrackedApp[] previous, TrackedApp[] next)
+    {
+        if (previous.Length != next.Length) return true;
+        for (int i = 0; i < previous.Length; i++)
+        {
+            var a = previous[i];
+            var b = next[i];
+            bool aActive = a.Peak >= 0.0001f && !a.Muted;
+            bool bActive = b.Peak >= 0.0001f && !b.Muted;
+            if (a.RootPid != b.RootPid ||
+                !string.Equals(a.GdiDeviceName, b.GdiDeviceName, StringComparison.OrdinalIgnoreCase) ||
+                aActive != bActive)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool FollowDefaultOutput()
@@ -876,10 +1104,13 @@ internal sealed class MainForm : Form
             ? $" · RAW {session.RawOutputCount}/{session.OutputCount}" : "";
         float gain = session.SourceGain;
         string compensation = gain > 1 ? L.F(" · 원본 보정 +{0:0.#} dB", " · Compensation +{0:0.#} dB", " · 原音補正 +{0:0.#} dB", " · 原始音量补偿 +{0:0.#} dB", 20 * MathF.Log10(gain)) : "";
+        string tracking = session.IsAppTracking
+            ? L.F(" · 앱별 추적 ({0}개)", " · Per-app ({0})", " · アプリ別追従 ({0})", " · 按应用追踪 ({0})", session.TrackedAppCount)
+            : "";
         string waiting = mirror ? L.T("추가 출력 닫힘", "Extra outputs closed", "追加出力を停止", "其他输出已关闭") : L.T("모니터 출력 닫힘", "Display outputs closed", "モニター出力を停止", "显示器输出已关闭");
         string message = session.OutputCount == 0
-            ? L.F("입력 대기 중 · {0} · {1}개 선택", "Waiting for input · {0} · Selected: {1}", "入力待ち · {0} · {1} 台選択", "等待输入 · {0} · 已选 {1} 个", waiting, session.SelectedOutputCount)
-            : L.F("시스템 오디오 재생 중 · {0} · {1} · 출력 {2}개{3}{4}", "Playing system audio · {0} · {1} · Outputs: {2}{3}{4}", "システム音声を再生中 · {0} · {1} · 出力 {2} 台{3}{4}", "正在播放系统音频 · {0} · {1} · 输出 {2} 个{3}{4}", output, session.Format, session.OutputCount, compensation, rawOutput);
+            ? L.F("입력 대기 중 · {0} · {1}개 선택{2}", "Waiting for input · {0} · Selected: {1}{2}", "入力待ち · {0} · {1} 台選択{2}", "等待输入 · {0} · 已选 {1} 个{2}", waiting, session.SelectedOutputCount, tracking)
+            : L.F("시스템 오디오 재생 중 · {0} · {1} · 출력 {2}개{3}{4}{5}", "Playing system audio · {0} · {1} · Outputs: {2}{3}{4}{5}", "システム音声を再生中 · {0} · {1} · 出力 {2} 台{3}{4}{5}", "正在播放系统音频 · {0} · {1} · 输出 {2} 个{3}{4}{5}", output, session.Format, session.OutputCount, compensation, rawOutput, tracking);
         ShowStatus(session.Warnings.Count > 0 ? string.Join("  ", session.Warnings) : message,
             session.Warnings.Count > 0);
     }
@@ -938,6 +1169,7 @@ internal sealed class MainForm : Form
         profile.PositionEffect = effect.Checked;
         profile.WavPath = file.Text;
         profile.Expand = expand.Checked;
+        profile.AppDisplayTracking = appTracking.Checked;
         profile.Latency = (int)latency.Value;
     }
 
@@ -1052,6 +1284,7 @@ internal sealed class Profile
     public bool Simultaneous { get; set; }
     public string? WavPath { get; set; }
     public bool Expand { get; set; } = true;
+    public bool AppDisplayTracking { get; set; }
     public int Latency { get; set; } = 65;
 
     public static Profile Load(out string? error)
