@@ -6,9 +6,11 @@ ManifestDPIAware true
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "Win\COM.nsh"
+!include "FileFunc.nsh"
+!include "WinMessages.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.1.0"
+  !define VERSION "1.2.0"
 !endif
 
 !define APP_NAME "Monitor Surround"
@@ -37,9 +39,15 @@ VIFileVersion "${VERSION}.0"
 !define MUI_LANGDLL_WINDOWTITLE "$(LanguageTitle)"
 !define MUI_LANGDLL_INFO "$(LanguagePrompt)"
 
+Var InstalledVersion
+Var WelcomeText
+Var LaunchAfterInstall
+
+!define MUI_WELCOMEPAGE_TEXT "$WelcomeText"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !insertmacro MUI_PAGE_FINISH
 
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -124,6 +132,21 @@ LangString UninstallFailed ${LANG_KOREAN} "제거를 완료할 수 없습니다.
 LangString UninstallFailed ${LANG_JAPANESE} "アンインストールを完了できませんでした。Monitor Surround が実行中の場合は、終了してから再試行してください。"
 LangString UninstallFailed ${LANG_SIMPCHINESE} "无法完成卸载。如果 Monitor Surround 正在运行，请关闭后重试。"
 
+LangString FreshWelcomeText ${LANG_ENGLISH} "Setup will install ${APP_NAME} ${VERSION} on your computer.$\r$\n$\r$\nClick Next to continue."
+LangString FreshWelcomeText ${LANG_KOREAN} "${APP_NAME} ${VERSION}을(를) 컴퓨터에 설치합니다.$\r$\n$\r$\n계속하려면 [다음]을 클릭하세요."
+LangString FreshWelcomeText ${LANG_JAPANESE} "${APP_NAME} ${VERSION} をコンピューターにインストールします。$\r$\n$\r$\n続行するには [次へ] をクリックしてください。"
+LangString FreshWelcomeText ${LANG_SIMPCHINESE} "安装程序将在您的计算机上安装 ${APP_NAME} ${VERSION}。$\r$\n$\r$\n单击“下一步”继续。"
+
+LangString UpgradeWelcomeText ${LANG_ENGLISH} "Setup detected ${APP_NAME} $InstalledVersion and will update it to ${VERSION}.$\r$\n$\r$\nYour saved speaker layout and language settings will be preserved. If ${APP_NAME} is running, Setup will close it automatically.$\r$\n$\r$\nClick Next to continue."
+LangString UpgradeWelcomeText ${LANG_KOREAN} "설치된 ${APP_NAME} $InstalledVersion을(를) ${VERSION} 버전으로 업데이트합니다.$\r$\n$\r$\n저장된 스피커 배치와 언어 설정은 그대로 유지되며, 실행 중인 앱은 자동으로 종료됩니다.$\r$\n$\r$\n계속하려면 [다음]을 클릭하세요."
+LangString UpgradeWelcomeText ${LANG_JAPANESE} "インストール済みの ${APP_NAME} $InstalledVersion を ${VERSION} にアップデートします。$\r$\n$\r$\n保存されたスピーカー配置と言語設定は保持され、実行中のアプリは自動的に終了します。$\r$\n$\r$\n続行するには [次へ] をクリックしてください。"
+LangString UpgradeWelcomeText ${LANG_SIMPCHINESE} "检测到已安装的 ${APP_NAME} $InstalledVersion，将升级到 ${VERSION}。$\r$\n$\r$\n您保存的扬声器布局和语言设置将被保留，正在运行的应用将自动关闭。$\r$\n$\r$\n单击“下一步”继续。"
+
+LangString RunningAppForceClose ${LANG_ENGLISH} "${APP_NAME} is still running and could not be closed gracefully. Force-close it now to continue?"
+LangString RunningAppForceClose ${LANG_KOREAN} "${APP_NAME}가 아직 실행 중이어서 정상 종료되지 않았습니다. 강제로 종료하고 계속할까요?"
+LangString RunningAppForceClose ${LANG_JAPANESE} "${APP_NAME} がまだ実行中で正常に終了できませんでした。強制終了して続行しますか？"
+LangString RunningAppForceClose ${LANG_SIMPCHINESE} "${APP_NAME} 仍在运行且未能正常关闭。是否强制关闭以继续？"
+
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 !macro SelectLanguage
@@ -133,6 +156,77 @@ LangString UninstallFailed ${LANG_SIMPCHINESE} "无法完成卸载。如果 Moni
   ${EndIf}
   !insertmacro MUI_LANGDLL_DISPLAY
 !macroend
+
+!macro DefineCloseRunningApp UN FAIL_MSG
+Function ${UN}IsAppLocked
+  ${IfNot} ${FileExists} "$INSTDIR\${APP_EXE}"
+    Push 0
+    Return
+  ${EndIf}
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\${APP_EXE}", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p .r0'
+  ${If} $0 P<> -1
+    ${If} $0 P<> 0
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
+    Push 0
+  ${Else}
+    Push 1
+  ${EndIf}
+FunctionEnd
+
+Function ${UN}WaitUntilUnlocked
+  StrCpy $1 0
+  ${DoWhile} $1 < 40
+    Call ${UN}IsAppLocked
+    Pop $0
+    ${If} $0 = 0
+      Push 0
+      Return
+    ${EndIf}
+    Sleep 100
+    IntOp $1 $1 + 1
+  ${Loop}
+  Push 1
+FunctionEnd
+
+Function ${UN}CloseRunningApp
+  Call ${UN}IsAppLocked
+  Pop $0
+  ${If} $0 = 0
+    Return
+  ${EndIf}
+
+  FindWindow $2 "" "${APP_NAME}"
+  ${If} $2 P<> 0
+  ${AndIf} $2 P<> $HWNDPARENT
+    SendMessage $2 ${WM_CLOSE} 0 0 /TIMEOUT=1000
+  ${EndIf}
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /IM ${APP_EXE}'
+  Pop $3
+
+  Call ${UN}WaitUntilUnlocked
+  Pop $0
+  ${If} $0 = 0
+    Return
+  ${EndIf}
+
+  ${If} ${Cmd} `MessageBox MB_YESNO|MB_ICONEXCLAMATION "$(RunningAppForceClose)" /SD IDYES IDYES`
+    nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM ${APP_EXE}'
+    Pop $3
+    Call ${UN}WaitUntilUnlocked
+    Pop $0
+    ${If} $0 = 0
+      Return
+    ${EndIf}
+  ${EndIf}
+
+  MessageBox MB_OK|MB_ICONSTOP "$(${FAIL_MSG})" /SD IDOK
+  SetErrorLevel 1
+  Abort
+FunctionEnd
+!macroend
+
+!insertmacro DefineCloseRunningApp "" "InstallFailed"
 
 Function .onInit
   SetShellVarContext current
@@ -144,10 +238,25 @@ Function .onInit
     Abort
   ${EndIf}
   StrCpy $INSTDIR "${APP_DIR}"
+  ReadRegStr $InstalledVersion HKCU "${UNINSTALL_KEY}" "DisplayVersion"
+  ${If} $InstalledVersion != ""
+    StrCpy $WelcomeText "$(UpgradeWelcomeText)"
+  ${Else}
+    StrCpy $WelcomeText "$(FreshWelcomeText)"
+  ${EndIf}
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} "$0" "/RUN" $1
+  ${IfNot} ${Errors}
+    StrCpy $LaunchAfterInstall "1"
+  ${Else}
+    StrCpy $LaunchAfterInstall "0"
+  ${EndIf}
 FunctionEnd
 
 Section "$(AppSectionName)" AppSection
   SectionIn RO
+  Call CloseRunningApp
   ClearErrors
   SetOutPath "$INSTDIR"
   IfErrors install_failed
@@ -168,6 +277,8 @@ Section "$(AppSectionName)" AppSection
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallerLanguage" "$LANGUAGE"
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  SectionGetSize ${AppSection} $0
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
   IfErrors install_failed
 
   ${IfNot} ${FileExists} "${START_MENU_LINK}"
@@ -183,6 +294,13 @@ install_failed:
   Abort
 install_done:
 SectionEnd
+
+Function .onInstSuccess
+  ${If} ${Silent}
+  ${AndIf} $LaunchAfterInstall == "1"
+    Exec '"$INSTDIR\${APP_EXE}"'
+  ${EndIf}
+FunctionEnd
 
 Section /o "$(DesktopSectionName)" DesktopSection
   SetShellVarContext all
@@ -202,6 +320,8 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${AppSection} "$(AppSectionDescription)"
   !insertmacro MUI_DESCRIPTION_TEXT ${DesktopSection} "$(DesktopSectionDescription)"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+!insertmacro DefineCloseRunningApp "un." "UninstallFailed"
 
 Function un.onInit
   SetShellVarContext current
@@ -252,6 +372,7 @@ Function un.DeleteInstalledShortcut
 FunctionEnd
 
 Section "Uninstall"
+  Call un.CloseRunningApp
   ; A running copy can lock the executable. Leave the uninstall registration available for retry.
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"

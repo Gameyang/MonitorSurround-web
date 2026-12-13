@@ -40,6 +40,7 @@ internal sealed class MainForm : Form
     private readonly Button start = Button(L.T("재생 시작", "Start", "再生開始", "开始播放"), true);
     private readonly Button stop = Button(L.T("정지", "Stop", "停止", "停止"));
     private readonly Button settings = Button(L.T("Windows 소리 설정", "Windows sound settings", "Windows サウンド設定", "Windows 声音设置"));
+    private readonly Button checkUpdate = Button(L.T("업데이트", "Update", "アップデート", "检查更新"));
     private readonly Label summary = TextLabel("", Muted);
     private readonly Label defaultSource = TextLabel("", Foreground);
     private readonly Label hint = TextLabel("", Muted);
@@ -93,6 +94,8 @@ internal sealed class MainForm : Form
     private long lastDefaultCheck;
     private bool selectedSimultaneous;
     private bool refreshing;
+    private bool checkingUpdate;
+    private CancellationTokenSource? updateCancel;
     private InputMode SelectedInput => (InputMode)mode.SelectedIndex;
 
     private readonly ComboBox language = MakeCombo(L.T("언어", "Language", "言語", "语言"));
@@ -179,6 +182,7 @@ internal sealed class MainForm : Form
             }
         };
         settings.Click += (_, _) => Try(() => Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true }));
+        checkUpdate.Click += async (_, _) => await CheckForUpdatesAsync();
         refresh.Click += (_, _) => Try(() =>
         {
             RefreshDevices();
@@ -273,6 +277,8 @@ internal sealed class MainForm : Form
         };
         FormClosed += (_, _) =>
         {
+            updateCancel?.Cancel();
+            updateCancel?.Dispose();
             meterTimer.Dispose();
             appTracker?.Dispose();
             audio?.Dispose();
@@ -302,7 +308,7 @@ internal sealed class MainForm : Form
         language.Items.AddRange(L.Names);
         language.SelectedIndex = Array.IndexOf(L.Codes, L.Code);
         language.SelectionChangeCommitted += (_, _) => BeginInvoke(() => Try(SwitchLanguage));
-        top.Controls.Add(Row(language, settings, save), 2, 0);
+        top.Controls.Add(Row(language, checkUpdate, settings, save), 2, 0);
         return top;
     }
 
@@ -870,6 +876,7 @@ internal sealed class MainForm : Form
         grid.Columns[0].ReadOnly = playing;
         for (int column = 6; column <= 8; column++) grid.Columns[column].ReadOnly = testing;
         refresh.Enabled = language.Enabled = !playing;
+        checkUpdate.Enabled = !checkingUpdate && !testing;
         coordinates.Enabled = panelEditor.Enabled = effect.Enabled = resetPosition.Enabled = !testing;
         var rows = ReadRows();
         int enabled = rows.Count(row => row.Setup.Enabled);
@@ -1135,6 +1142,84 @@ internal sealed class MainForm : Form
         CaptureSettings();
         profile.Save();
         ShowStatus(audio == null ? L.T("배치를 저장했습니다.", "Layout saved.", "配置を保存しました。", "已保存布局。") : L.T("배치를 저장했습니다. 재생 중입니다.", "Layout saved. Playback continues.", "配置を保存しました。再生中です。", "已保存布局，继续播放。"));
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (checkingUpdate) return;
+        checkingUpdate = true;
+        UpdateControls();
+        updateCancel?.Cancel();
+        updateCancel?.Dispose();
+        var cts = updateCancel = new CancellationTokenSource();
+        try
+        {
+            ShowStatus(L.T("업데이트를 확인하는 중...", "Checking for updates...", "アップデートを確認中...", "正在检查更新..."));
+            var latest = await AppUpdater.CheckLatestAsync(cts.Token);
+            if (IsDisposed || cts.IsCancellationRequested) return;
+
+            if (latest == null || latest.Version <= AppUpdater.CurrentVersion)
+            {
+                ShowStatus(L.F("최신 버전 (v{0})을 사용 중입니다.", "You are on the latest version (v{0}).",
+                    "最新バージョン (v{0}) を使用しています。", "当前已是最新版本 (v{0})。", AppUpdater.CurrentVersion));
+                return;
+            }
+
+            if (AppUpdater.IsInstalledCopy() && AppUpdater.IsAllowedDownloadUrl(latest.InstallerUrl))
+            {
+                string prompt = L.F(
+                    "새 버전 v{0}이(가) 있습니다 (현재 v{1}).\n\nSHA-256 검증 후 기존 설정(배치·언어)을 유지한 채 설치형 업데이트를 진행하고 앱을 다시 시작할까요?",
+                    "A new version v{0} is available (current v{1}).\n\nDownload and verify via SHA-256, update your installation while keeping your layout and language, and relaunch?",
+                    "新しいバージョン v{0} があります（現在 v{1}）。\n\nSHA-256 で検証したうえで設定（配置・言語）を保持したままアップデートし、アプリを再起動しますか？",
+                    "发现新版本 v{0}（当前 v{1}）。\n\n是否下载并通过 SHA-256 校验后保留布局和语言设置直接更新并重启应用？",
+                    latest.Version, AppUpdater.CurrentVersion);
+                if (MessageBox.Show(this, prompt, "Monitor Surround", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                {
+                    ShowStatus(L.F("새 버전 v{0} 업데이트가 가능합니다.", "Update v{0} is available.",
+                        "新しいバージョン v{0} に更新できます。", "有新版本 v{0} 可供更新。", latest.Version));
+                    return;
+                }
+
+                var progress = new Progress<int>(percent =>
+                {
+                    if (!IsDisposed)
+                        ShowStatus(L.F("v{0} 업데이트 다운로드 중... {1}%", "Downloading update v{0}... {1}%",
+                            "アップデート v{0} をダウンロード中... {1}%", "正在下载更新 v{0}... {1}%", latest.Version, percent));
+                });
+                string installerPath = await AppUpdater.DownloadVerifiedInstallerAsync(latest, progress, cts.Token);
+                if (IsDisposed || cts.IsCancellationRequested) return;
+
+                if (audio != null)
+                    End(L.T("업데이트를 위해 재생을 멈췄습니다.", "Stopped playback for update.",
+                        "アップデートのため再生を停止しました。", "已停止播放以进行更新。"));
+                AppUpdater.LaunchInstallerUpdate(installerPath, silentAndRelaunch: true);
+                Close();
+                return;
+            }
+
+            string portablePrompt = L.F(
+                "새 버전 v{0}이(가) 출시되었습니다 (현재 v{1}).\n\n포터블 버전은 GitHub 릴리스 페이지에서 새 ZIP 파일을 받아 덮어써야 합니다. 지금 페이지를 열까요?",
+                "A new version v{0} is available (current v{1}).\n\nFor the portable edition, download the updated ZIP from the GitHub release page. Open it now?",
+                "新しいバージョン v{0} が公開されています（現在 v{1}）。\n\nポータブル版は GitHub リリースページから新しい ZIP をダウンロードしてください。ページを開きますか？",
+                "已发布新版本 v{0}（当前 v{1}）。\n\n便携版请前往 GitHub 发布页下载新版 ZIP 压缩包。是否立即打开？",
+                latest.Version, AppUpdater.CurrentVersion);
+            if (MessageBox.Show(this, portablePrompt, "Monitor Surround", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo(latest.ReleaseUrl) { UseShellExecute = true });
+            ShowStatus(L.F("새 버전 v{0} 업데이트가 가능합니다.", "Update v{0} is available.",
+                "新しいバージョン v{0} に更新できます。", "有新版本 v{0} 可供更新。", latest.Version));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception error)
+        {
+            if (!IsDisposed) ShowStatus(error.Message, true);
+        }
+        finally
+        {
+            checkingUpdate = false;
+            if (!IsDisposed) UpdateControls();
+        }
     }
 
     private void SwitchLanguage()

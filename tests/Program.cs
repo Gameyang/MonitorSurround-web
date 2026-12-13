@@ -32,6 +32,7 @@ Run("Multi-source soft limiter bounds peaks cleanly", CheckMultiSourceSoftLimit)
 Run("Multi-source lifecycle updates placements and idles cleanly", CheckMultiSourceLifecycle);
 Run("App process tree and window display matching", CheckAppDisplaySelection);
 Run("Process loopback capture initializes and stops cleanly", CheckProcessLoopbackSmoke);
+Run("Release update parsing, version comparison and SHA-256 verification", CheckAppUpdater);
 
 static void CheckLanguages()
 {
@@ -916,6 +917,61 @@ static void CheckProcessLoopbackSmoke()
     capture.Start();
     Thread.Sleep(60);
     capture.Dispose();
+}
+
+static void CheckAppUpdater()
+{
+    Require(AppUpdater.TryParseTagVersion("v1.2.0", out var v120) && v120 == new Version(1, 2, 0), "Parses v1.2.0");
+    Require(AppUpdater.TryParseTagVersion(" 1.2 ", out var v12) && v12 == new Version(1, 2, 0), "Normalizes 2-part version");
+    Require(AppUpdater.TryParseTagVersion("v1.2.0-rc1", out var vRc) && vRc == new Version(1, 2, 0), "Strips prerelease suffix");
+    Require(!AppUpdater.TryParseTagVersion("release-next", out _), "Rejects non-numeric tag");
+    Require(v120 > new Version(1, 1, 0), "Version comparison orders 1.2.0 > 1.1.0");
+
+    string sha = new string('a', 64);
+    string releaseJson = $$"""
+    {
+      "tag_name": "v1.2.0",
+      "html_url": "https://github.com/Gameyang/MonitorSurround-web/releases/tag/v1.2.0",
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "MonitorSurround-Setup-x64.exe",
+          "browser_download_url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe",
+          "size": 47000000,
+          "digest": "sha256:{{sha}}"
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "browser_download_url": "https://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/SHA256SUMS.txt"
+        }
+      ]
+    }
+    """;
+    var parsed = AppUpdater.ParseLatestReleaseJson(releaseJson);
+    Require(parsed != null && parsed.Version == new Version(1, 2, 0) &&
+        parsed.InstallerSha256 == sha && parsed.InstallerBytes == 47000000 &&
+        parsed.ChecksumUrl != null, "Parses GitHub release JSON assets and digest");
+
+    string draftJson = """{"tag_name":"v1.3.0","draft":true,"prerelease":false,"assets":[]}""";
+    Require(AppUpdater.ParseLatestReleaseJson(draftJson) == null, "Ignores draft releases");
+    string preJson = """{"tag_name":"v1.3.0","draft":false,"prerelease":true,"assets":[]}""";
+    Require(AppUpdater.ParseLatestReleaseJson(preJson) == null, "Ignores prereleases");
+
+    string sums = $"{sha.ToUpperInvariant()}  MonitorSurround-Setup-x64.exe\n{new string('b', 64)} *MonitorSurround-Portable-x64.zip\n";
+    Require(AppUpdater.ParseSha256Sums(sums, "MonitorSurround-Setup-x64.exe") == sha, "Parses lowercase SHA-256 for installer");
+    Require(AppUpdater.ParseSha256Sums(sums, "MonitorSurround-Portable-x64.zip") == new string('b', 64), "Handles asterisk binary flag");
+    Require(AppUpdater.ParseSha256Sums(sums, "missing.exe") == null, "Returns null for missing checksum entry");
+
+    Require(AppUpdater.IsAllowedDownloadUrl(parsed!.InstallerUrl), "Accepts official GitHub release download URL");
+    Require(!AppUpdater.IsAllowedDownloadUrl("https://evil.example.com/MonitorSurround-Setup-x64.exe"), "Rejects third-party host");
+    Require(!AppUpdater.IsAllowedDownloadUrl("http://github.com/Gameyang/MonitorSurround-web/releases/download/v1.2.0/MonitorSurround-Setup-x64.exe"), "Rejects unencrypted HTTP");
+
+    string fakeLocal = Path.Combine(Path.GetTempPath(), "MSUpdaterTest");
+    string installedExe = Path.Combine(fakeLocal, "Programs", "MonitorSurround", "MonitorSurround.exe");
+    string portableExe = Path.Combine(fakeLocal, "Portable", "MonitorSurround.exe");
+    Require(AppUpdater.IsInstalledCopy(installedExe, fakeLocal), "Detects installed executable path");
+    Require(!AppUpdater.IsInstalledCopy(portableExe, fakeLocal), "Distinguishes portable executable path");
 }
 
 static void Near(float actual, float expected, string message) =>

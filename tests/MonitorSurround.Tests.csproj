@@ -10,6 +10,7 @@
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <Compile Include="../localization/L.cs" Link="L.cs" />
     <Compile Include="../AppDisplayTracker.cs" Link="AppDisplayTracker.cs" />
+    <Compile Include="../AppUpdater.cs" Link="AppUpdater.cs" />
     <Compile Include="../DeviceMixOutput.cs" Link="DeviceMixOutput.cs" />
     <Compile Include="../DisplayDiscovery.cs" Link="DisplayDiscovery.cs" />
     <Compile Include="../LiveInputBuffer.cs" Link="LiveInputBuffer.cs" />
